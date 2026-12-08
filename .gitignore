@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.idea/
+.venv/
+venv/
+*_masked.png
+.DS_Store

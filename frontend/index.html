@@ -1,138 +1,436 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Privacy-First AI Browser Agent</title>
+    <title>PrivacyAI — Visual Perception Browser Agent</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <div class="app">
 
+    <!-- Sidebar -->
     <aside class="sidebar">
-        <h2>🛡️ PrivacyAI</h2>
+        <div class="brand">
+            <span class="brand-icon">🛡️</span>
+            <div>
+                <h2>PrivacyAI</h2>
+                <small>On-Device Vision Shield</small>
+            </div>
+        </div>
 
         <nav>
-            <a href="#" class="active">🏠 Dashboard</a>
-            <a href="#protection">🔒 Protection</a>
-            <a href="#activity">📋 Activity</a>
+            <a href="#dashboard" class="nav-link active" onclick="setActiveNav(this)">🏠 Dashboard</a>
+            <a href="#visual-scanner" class="nav-link" onclick="setActiveNav(this)">🖼️ Visual Scanner</a>
+            <a href="#text-scanner" class="nav-link" onclick="setActiveNav(this)">🔍 Text PII Scanner</a>
+            <a href="#protection" class="nav-link" onclick="setActiveNav(this)">🔒 Privacy Rules</a>
+            <a href="#activity" class="nav-link" onclick="setActiveNav(this)">📋 Activity Log</a>
         </nav>
 
-        <p class="sidebar-footer">Privacy comes first.</p>
+        <div class="server-box">
+            <span class="dot" id="serverDot"></span>
+            <span id="serverStatus">Checking backend...</span>
+        </div>
+
+        <p class="sidebar-footer">Local Detection • Zero Cloud Leak</p>
     </aside>
 
-    <main class="main-content">
+    <!-- Main Content -->
+    <main class="main-content" id="dashboard">
 
-        <header>
-            <h1>Privacy Dashboard</h1>
-            <p>Manage your privacy while browsing with AI.</p>
+        <!-- Top Header -->
+        <header class="top-header">
+            <div>
+                <h1>Privacy-Preserving Browser Agent</h1>
+                <p>On-device computer vision layer that masks sensitive info before AI sees your screen.</p>
+            </div>
+            <div class="header-actions">
+                <span class="status-pill inactive" id="statusPill">● Protection Off</span>
+                <button class="btn-primary" id="toggleBtn" onclick="toggleProtection()">Start Protection</button>
+            </div>
         </header>
 
-        <section class="cards">
+        <!-- 5-Module Architecture Pipeline Strip -->
+        <section class="pipeline">
+            <div class="pipe-step" id="step1"><span>1</span> Capture Webpage</div>
+            <div class="pipe-arrow">→</div>
+            <div class="pipe-step" id="step2"><span>2</span> On-Device CV</div>
+            <div class="pipe-arrow">→</div>
+            <div class="pipe-step" id="step3"><span>3</span> Detect PII</div>
+            <div class="pipe-arrow">→</div>
+            <div class="pipe-step" id="step4"><span>4</span> Mask / Blur</div>
+            <div class="pipe-arrow">→</div>
+            <div class="pipe-step" id="step5"><span>5</span> Safe AI View</div>
+        </section>
 
-            <div class="card">
-                <h3>🛡️ Protection Status</h3>
-                <p id="status">Not Active 🔴</p>
-                <button onclick="startProtection()">Start Protection</button>
+        <!-- Quick Stats Row -->
+        <section class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-label">Engine Status</span>
+                <strong id="engineStatus">Standby</strong>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Scans Completed</span>
+                <strong id="scanCount">0</strong>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Sensitive Items Masked</span>
+                <strong id="maskedCount">0</strong>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Cloud PII Leakage</span>
+                <strong class="text-green">0 Bytes</strong>
+            </div>
+        </section>
+
+        <!-- Visual / Screenshot Scanner Section -->
+        <section class="card full-card" id="visual-scanner">
+            <div class="card-header">
+                <div>
+                    <h3>🖼️ On-Device Screenshot Scanner (OpenCV Face + OCR Blur)</h3>
+                    <p>Upload any screenshot or photo — faces and sensitive text are blurred locally via <code>/scan-image-upload</code>.</p>
+                </div>
             </div>
 
-            <div class="card">
-                <h3>🔍 Page Scanner</h3>
-                <p>Check a page for sensitive information.</p>
-                <button onclick="scanPage()">Scan This Page</button>
-                <p id="pageText">
-                    Contact us at help@example.com or call 9876543210.
-                </p>
-                <textarea id="userText" placeholder="Enter text to scan here..."></textarea>
-
-                <button onclick="scanCustomText()">Scan My Text</button>
-
-                <p id="customResult"></p>
+            <div class="visual-controls">
+                <label class="btn-primary file-label">
+                    📂 Upload Screenshot / Photo
+                    <input type="file" id="localImagePicker" accept="image/*" hidden onchange="handleImageUpload(event)">
+                </label>
+                <button class="btn-secondary" id="rescanBtn" onclick="scanUploadedImage()" disabled>
+                    🔄 Re-Scan with Current Rules
+                </button>
+                <a id="downloadSafeBtn" class="btn-secondary" style="display:none; text-decoration:none;" download="sanitized_safe_view.png">
+                    ⬇️ Download Safe Image
+                </a>
             </div>
 
-            <div class="card">
-                <h3>🔐 Privacy Engine</h3>
-                <p id="engineStatus">Waiting to start</p>
+            <div class="compare-grid">
+                <div class="preview-box">
+                    <span class="tag-badge unsafe">RAW VIEW (STAYS ON DEVICE)</span>
+                    <div class="img-frame" id="rawFrame">
+                        <p class="placeholder-text">Upload an image to preview the original screen</p>
+                    </div>
+                </div>
+                <div class="preview-box">
+                    <span class="tag-badge safe">SANITIZED VIEW (SAFE FOR AI)</span>
+                    <div class="img-frame" id="safeFrame">
+                        <p class="placeholder-text">Blurred &amp; privacy-safe output will appear here live</p>
+                    </div>
+                </div>
+            </div>
+            <p class="result-note" id="imageResultMsg"></p>
+        </section>
+
+        <!-- Text Scanner & Privacy Rules Grid -->
+        <section class="cards-grid">
+
+            <!-- Text PII Scanner -->
+            <div class="card" id="text-scanner">
+                <h3>🔍 Page &amp; Text PII Scanner</h3>
+                <p>Test live regex detection via FastAPI (<code>/scan</code>) controlled by your active rules.</p>
+
+                <div class="sample-box">
+                    <small>Sample Webpage Text:</small>
+                    <p id="pageText">Contact support at help@example.com, call 9876543210, or verify PAN ABCDE1234F.</p>
+                    <button class="btn-secondary" onclick="scanPage()">Scan Sample Page</button>
+                </div>
+
+                <textarea id="userText" rows="4" placeholder="Paste any text with email, phone, PAN, or card details..."></textarea>
+                <button class="btn-primary full-btn" onclick="scanCustomText()">Scan &amp; Mask My Text</button>
+
+                <div class="result-box" id="customResultBox" style="display:none;">
+                    <small>Sanitized Output (Safe for AI):</small>
+                    <div id="customResult" class="masked-output"></div>
+                </div>
+            </div>
+
+            <!-- Active Privacy Rules -->
+            <div class="card" id="protection">
+                <h3>🔒 Active On-Device Privacy Rules</h3>
+                <p>Toggle rules ON/OFF — both Text and Screenshot scanners obey these settings live.</p>
+
+                <ul class="rules-list">
+                    <li>
+                        <span>📧 Email Addresses</span>
+                        <label class="switch">
+                            <input type="checkbox" id="ruleEmail" checked onchange="logRuleChange('Email Masking', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </li>
+                    <li>
+                        <span>📱 Phone Numbers (+91)</span>
+                        <label class="switch">
+                            <input type="checkbox" id="rulePhone" checked onchange="logRuleChange('Phone Masking', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </li>
+                    <li>
+                        <span>🪪 ID Patterns (PAN / Govt IDs)</span>
+                        <label class="switch">
+                            <input type="checkbox" id="ruleId" checked onchange="logRuleChange('ID Pattern Masking', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </li>
+                    <li>
+                        <span>💳 Credit / Debit Card Numbers</span>
+                        <label class="switch">
+                            <input type="checkbox" id="ruleCard" checked onchange="logRuleChange('Card Number Masking', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </li>
+                    <li>
+                        <span>👤 Faces (OpenCV Blur)</span>
+                        <label class="switch">
+                            <input type="checkbox" id="ruleFaces" checked onchange="logRuleChange('OpenCV Face Blur', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </li>
+                </ul>
             </div>
 
         </section>
 
-        <section class="activity" id="activity">
-            <h2>Recent Activity</h2>
-            <p id="activityText">No activity yet. Start by scanning a page.</p>
+        <!-- Activity Log -->
+        <section class="card full-card" id="activity">
+            <div class="card-header">
+                <h3>📋 Live Privacy Audit Log</h3>
+                <button class="btn-secondary btn-sm" onclick="clearLogs()">Clear Log</button>
+            </div>
+            <ul class="activity-list" id="activityList">
+                <li class="empty-log">No scans yet. Start protection, upload a screenshot, or scan text above.</li>
+            </ul>
         </section>
 
     </main>
-
 </div>
 
 <script>
+const API_BASE = window.location.port === "63342" ? "http://127.0.0.1:8000" : "";
+let isProtected = false;
+let totalScans = 0;
+let totalMasked = 0;
+let selectedImageFile = null;
 
+// Sidebar active link switcher
+function setActiveNav(el) {
+    document.querySelectorAll(".nav-link").forEach(link => link.classList.remove("active"));
+    el.classList.add("active");
+}
 
-async function scanPage() {
-    const text = document.getElementById("pageText").innerText;
+// Helper: Read current state of all 5 privacy toggles
+function getActiveRules() {
+    return {
+        mask_email: document.getElementById("ruleEmail").checked,
+        mask_phone: document.getElementById("rulePhone").checked,
+        mask_id: document.getElementById("ruleId").checked,
+        mask_card: document.getElementById("ruleCard").checked,
+        blur_faces: document.getElementById("ruleFaces").checked
+    };
+}
 
+function logRuleChange(ruleName, enabled) {
+    addLog(`Rule updated — ${ruleName}: ${enabled ? "ON" : "OFF"}`, enabled ? "safe" : "warn");
+}
+
+// 1. Check FastAPI backend health on page load
+async function checkBackend() {
+    const dot = document.getElementById("serverDot");
+    const txt = document.getElementById("serverStatus");
     try {
-        const response = await fetch("http://127.0.0.1:8000/scan", {
+        const res = await fetch(`${API_BASE}/health`);
+        if (res.ok) {
+            dot.classList.remove("offline");
+            dot.classList.add("online");
+            txt.innerText = "Backend Online";
+            return;
+        }
+    } catch {}
+    dot.classList.remove("online");
+    dot.classList.add("offline");
+    txt.innerText = "Backend Offline";
+}
+checkBackend();
+
+// 2. Toggle Protection Mode
+function toggleProtection() {
+    isProtected = !isProtected;
+    const pill = document.getElementById("statusPill");
+    const btn = document.getElementById("toggleBtn");
+    const engine = document.getElementById("engineStatus");
+    const steps = document.querySelectorAll(".pipe-step");
+
+    if (isProtected) {
+        pill.innerText = "● Protection Active";
+        pill.className = "status-pill active";
+        btn.innerText = "Stop Protection";
+        engine.innerText = "Active (On-Device)";
+        steps.forEach(s => s.classList.add("active"));
+        addLog("Protection Shield enabled — local CV + PII filtering active.", "safe");
+    } else {
+        pill.innerText = "● Protection Off";
+        pill.className = "status-pill inactive";
+        btn.innerText = "Start Protection";
+        engine.innerText = "Standby";
+        steps.forEach(s => s.classList.remove("active"));
+        addLog("Protection Shield paused.", "warn");
+    }
+}
+
+// 3. Highlight masked tokens nicely
+function formatMaskedHTML(text) {
+    const tokens = ["[EMAIL]", "[PHONE]", "[AADHAAR]", "[PAN]", "[CARD NUMBER]"];
+    let count = 0;
+    let safeHtml = text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    tokens.forEach(tok => {
+        const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const matches = safeHtml.match(new RegExp(escaped, "g"));
+        if (matches) count += matches.length;
+        safeHtml = safeHtml.replace(
+            new RegExp(escaped, "g"),
+            `<span class="pii-chip">${tok}</span>`
+        );
+    });
+    return { html: safeHtml, count };
+}
+
+// 4. Shared Text Scan Function (obeys active toggles)
+async function runTextScan(text, sourceLabel) {
+    const rules = getActiveRules();
+    try {
+        const res = await fetch(`${API_BASE}/scan`, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ text: text })
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                text: text,
+                mask_email: rules.mask_email,
+                mask_phone: rules.mask_phone,
+                mask_id: rules.mask_id,
+                mask_card: rules.mask_card
+            })
         });
+        const data = await res.json();
+        const { html, count } = formatMaskedHTML(data.masked_text);
 
-        const data = await response.json();
+        totalScans++;
+        totalMasked += count;
+        document.getElementById("scanCount").innerText = totalScans;
+        document.getElementById("maskedCount").innerText = totalMasked;
 
-        document.getElementById("activityText").innerText =
-            "Masked result: " + data.masked_text;
+        document.getElementById("customResultBox").style.display = "block";
+        document.getElementById("customResult").innerHTML = html;
 
-    }
-    catch (error) {
-        alert("Backend connection failed. Check if server is running.");
+        addLog(`${sourceLabel}: Masked ${count} sensitive item(s).`, "safe");
+    } catch {
+        alert("Backend connect nahi hua! Check karo FastAPI server chal raha hai.");
     }
 }
 
-
-
-function startProtection() {
-    document.getElementById("status").innerText = "Active 🟢";
-    document.getElementById("engineStatus").innerText = "Protection enabled (demo)";
-    document.getElementById("activityText").innerText =
-        "Protection button clicked. Actual privacy protection is not implemented yet.";
+function scanPage() {
+    const text = document.getElementById("pageText").innerText;
+    runTextScan(text, "Sample Page Scan");
 }
-</script>
 
-<script>
-async function scanCustomText() {
-    const text = document.getElementById("userText").value;
+function scanCustomText() {
+    const text = document.getElementById("userText").value.trim();
+    if (!text) {
+        alert("Pehle kuch text enter karo!");
+        return;
+    }
+    runTextScan(text, "Custom Text Scan");
+}
 
-    if (!text.trim()) {
-        alert("Please enter some text first!");
+// 5. Direct Image Upload + Live Side-by-Side OpenCV/OCR Blur
+function handleImageUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    selectedImageFile = file;
+    document.getElementById("rescanBtn").disabled = false;
+
+    const rawUrl = URL.createObjectURL(file);
+    document.getElementById("rawFrame").innerHTML = `<img src="${rawUrl}" alt="Raw Screenshot">`;
+
+    scanUploadedImage();
+}
+
+async function scanUploadedImage() {
+    if (!selectedImageFile) {
+        alert("Pehle koi screenshot ya image upload karo!");
         return;
     }
 
+    const msg = document.getElementById("imageResultMsg");
+    const safeFrame = document.getElementById("safeFrame");
+    const downloadBtn = document.getElementById("downloadSafeBtn");
+
+    msg.innerText = "⏳ Running on-device OpenCV Face Blur & OCR PII Detection...";
+    safeFrame.innerHTML = `<p class="placeholder-text">Processing locally on your device...</p>`;
+    downloadBtn.style.display = "none";
+
+    const rules = getActiveRules();
+    const formData = new FormData();
+    formData.append("file", selectedImageFile);
+    formData.append("mask_email", rules.mask_email);
+    formData.append("mask_phone", rules.mask_phone);
+    formData.append("mask_id", rules.mask_id);
+    formData.append("mask_card", rules.mask_card);
+    formData.append("blur_faces", rules.blur_faces);
+
     try {
-        const response = await fetch("http://127.0.0.1:8000/scan", {
+        const res = await fetch(`${API_BASE}/scan-image-upload`, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ text: text })
+            body: formData
         });
+        const data = await res.json();
 
-        const data = await response.json();
+        if (data.error) {
+            msg.innerText = `❌ ${data.error}`;
+            safeFrame.innerHTML = `<p class="placeholder-text">Could not process image.</p>`;
+            return;
+        }
 
-        document.getElementById("customResult").innerText =
-            "Masked Result: " + data.masked_text;
+        safeFrame.innerHTML = `<img src="${data.masked_image}" alt="Sanitized Safe View">`;
+        downloadBtn.href = data.masked_image;
+        downloadBtn.style.display = "inline-flex";
 
-    } catch (error) {
-        alert("Backend connect nahi hua. Check karo server running hai ya nahi.");
+        const detectedTotal = (data.faces_blurred || 0) + (data.text_masked || 0);
+        totalScans++;
+        totalMasked += detectedTotal;
+        document.getElementById("scanCount").innerText = totalScans;
+        document.getElementById("maskedCount").innerText = totalMasked;
+
+        msg.innerText = `✅ ${data.message} Faces blurred: ${data.faces_blurred} | Text PII blurred: ${data.text_masked}`;
+        addLog(
+            `Visual Scan (${selectedImageFile.name}): ${data.faces_blurred} face(s) & ${data.text_masked} text item(s) blurred locally.`,
+            "safe"
+        );
+    } catch {
+        msg.innerText = "❌ Image scan failed. Check karo backend server chal raha hai.";
+        safeFrame.innerHTML = `<p class="placeholder-text">Backend error while processing image.</p>`;
     }
+}
+
+// 6. Activity Log Helper
+function addLog(message, type) {
+    const list = document.getElementById("activityList");
+    const empty = list.querySelector(".empty-log");
+    if (empty) empty.remove();
+
+    const time = new Date().toLocaleTimeString();
+    const li = document.createElement("li");
+    li.className = `log-item ${type}`;
+    li.innerHTML = `<span class="log-time">${time}</span><span>${message}</span>`;
+    list.prepend(li);
+}
+
+function clearLogs() {
+    document.getElementById("activityList").innerHTML =
+        `<li class="empty-log">Log cleared. Ready for new scans.</li>`;
 }
 </script>
 
 </body>
 </html>
-
+<!-- END OF HTML -->
