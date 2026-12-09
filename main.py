@@ -394,6 +394,239 @@ def run_browser_agent(request: AutonomousAgentRequest):
     except Exception as e:
         return {"detail": f"{type(e).__name__}: {str(e)}"}
 
+class FormFillRequest(BaseModel):
+    url: str
+    goal: str = ""
+    user_name: str = ""
+    user_email: str = ""
+    user_phone: str = ""
+    user_note: str = ""
+    extra_vault: str = ""
+    auto_submit: bool = False
+
+
+def _parse_extra_vault(extra_text: str) -> dict:
+    vault = {}
+    for line in (extra_text or "").splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            key = re.sub(r"[^a-z0-9_]", "", k.strip().lower().replace(" ", "_"))
+            val = v.strip()
+            if key and val:
+                vault[key] = val
+    return vault
+
+
+def _fill_form_sync(req: FormFillRequest):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.goto(req.url, timeout=20000, wait_until="domcontentloaded")
+        page.wait_for_timeout(1200)
+
+        page_title = page.title()
+
+        # 1. Build Dynamic Local Vault (stays strictly on-device, never sent to AI)
+        local_vault = {
+            "[USER_NAME]": req.user_name,
+            "[USER_EMAIL]": req.user_email,
+            "[USER_PHONE]": req.user_phone,
+            "[USER_NOTE]": req.user_note,
+        }
+        extra_map = _parse_extra_vault(req.extra_vault)
+        for k, v in extra_map.items():
+            local_vault[f"[USER_{k.upper()}]"] = v
+
+        ai_visible_plan = []
+        unmapped_fields = []
+        filled_fields = 0
+        goal_lower = (req.goal or "").lower()
+
+        # 2. Handle Radio Buttons & Checkboxes based on non-sensitive Goal instruction
+        choice_inputs = page.locator("input[type='radio']:visible, input[type='checkbox']:visible")
+        for i in range(choice_inputs.count()):
+            el = choice_inputs.nth(i)
+            val_attr = (el.get_attribute("value") or "").strip()
+            id_attr = (el.get_attribute("id") or "").strip()
+            label_text = ""
+            if id_attr:
+                lbl = page.locator(f"label[for='{id_attr}']").first
+                if lbl.count() > 0:
+                    label_text = lbl.inner_text().strip()
+            if not label_text:
+                parent_lbl = el.locator("xpath=ancestor::label[1]")
+                if parent_lbl.count() > 0:
+                    label_text = parent_lbl.inner_text().strip()
+
+            option_name = label_text or val_attr
+            if option_name and option_name.lower() in goal_lower:
+                if not el.is_checked():
+                    el.check()
+                    filled_fields += 1
+                    ai_visible_plan.append(
+                        f"• Choice '{option_name}' → matched Goal instruction & checked"
+                    )
+
+        # 3. Handle Dropdowns (<select>) matching Goal or Extra Vault
+        selects = page.locator("select:visible")
+        for i in range(selects.count()):
+            sel = selects.nth(i)
+            sel_name = (sel.get_attribute("name") or sel.get_attribute("id") or f"select_{i+1}")
+            options = sel.locator("option")
+            matched_opt = None
+            for j in range(options.count()):
+                opt_text = options.nth(j).inner_text().strip()
+                if opt_text and opt_text.lower() in goal_lower:
+                    matched_opt = opt_text
+                    break
+            if matched_opt:
+                sel.select_option(label=matched_opt)
+                filled_fields += 1
+                ai_visible_plan.append(f"• Dropdown '{sel_name}' → selected '{matched_opt}' from Goal")
+            else:
+                unmapped_fields.append(f"{sel_name} (dropdown)")
+
+        # 4. Handle Text / Email / Tel / Textarea inputs using Safe Placeholders
+        inputs = page.locator("input:visible, textarea:visible")
+        for i in range(inputs.count()):
+            el = inputs.nth(i)
+            input_type = (el.get_attribute("type") or "text").lower()
+            if input_type in (
+                "hidden", "submit", "button", "checkbox", "radio", "file", "time", "date"
+            ):
+                continue
+
+            name_attr = (el.get_attribute("name") or "").lower()
+            placeholder_attr = (el.get_attribute("placeholder") or "").lower()
+            id_attr = (el.get_attribute("id") or "").lower()
+            field_hint = f"{name_attr} {placeholder_attr} {id_attr} {input_type}"
+            label_shown = name_attr or id_attr or f"field_{i+1}"
+
+            token = None
+            if "email" in field_hint or input_type == "email":
+                token = "[USER_EMAIL]"
+            elif "tel" in field_hint or "phone" in field_hint or "mobile" in field_hint:
+                token = "[USER_PHONE]"
+            elif "name" in field_hint or "custname" in field_hint:
+                token = "[USER_NAME]"
+            elif any(w in field_hint for w in ("comment", "note", "message", "query", "desc")):
+                token = "[USER_NOTE]"
+            else:
+                # Check dynamic extra_vault keys (e.g., city, pincode, college, address, pan)
+                for k in extra_map:
+                    if k in field_hint:
+                        token = f"[USER_{k.upper()}]"
+                        break
+
+            if token and token in local_vault and local_vault[token]:
+                el.fill(local_vault[token])
+                filled_fields += 1
+                ai_visible_plan.append(f"• Field '{label_shown}' ({input_type}) → mapped to {token}")
+            else:
+                unmapped_fields.append(f"{label_shown} ({input_type})")
+
+        page.wait_for_timeout(800)
+
+        # Optional: Submit form if user enabled auto_submit
+        submitted = False
+        if req.auto_submit and filled_fields > 0:
+            submit_btn = page.locator("button[type='submit'], input[type='submit'], button").first
+            if submit_btn.count() > 0:
+                submit_btn.click()
+                page.wait_for_timeout(1500)
+                submitted = True
+
+        try:
+            screenshot_bytes = page.screenshot(full_page=False, timeout=8000, animations="disabled")
+        except Exception:
+            cdp = page.context.new_cdp_session(page)
+            res = cdp.send("Page.captureScreenshot", {"format": "png"})
+            screenshot_bytes = base64.b64decode(res["data"])
+
+        final_url = page.url
+        browser.close()
+
+    return page_title, final_url, filled_fields, submitted, ai_visible_plan, unmapped_fields, screenshot_bytes
+
+
+@app.post("/fill-form-agent")
+def fill_form_agent(request: FormFillRequest):
+    try:
+        target_url = request.url.strip()
+        if not target_url.startswith(("http://", "https://")):
+            target_url = "https://" + target_url
+        request.url = target_url
+
+        (
+            page_title,
+            final_url,
+            filled_fields,
+            submitted,
+            ai_visible_plan,
+            unmapped_fields,
+            screenshot_bytes,
+        ) = _fill_form_sync(request)
+
+        # Mask the captured screenshot locally before returning to UI/AI view
+        np_arr = np.frombuffer(screenshot_bytes, np.uint8)
+        img_cv = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+        pil_img = Image.fromarray(cv2.cvtColor(img_cv, cv2.COLOR_BGR2RGB))
+        draw = ImageDraw.Draw(pil_img)
+
+        extra_vals = list(_parse_extra_vault(request.extra_vault).values())
+        vault_tokens = {
+            part.strip().lower()
+            for val in [request.user_name, request.user_email, request.user_phone, *extra_vals]
+            for part in re.split(r"[\s\"',]+", val)
+            if len(part.strip()) >= 3
+        }
+
+        try:
+            data = pytesseract.image_to_data(pil_img, output_type=pytesseract.Output.DICT)
+            for i, raw_word in enumerate(data["text"]):
+                word = raw_word.strip().strip(".,;:()[]{}\"'")
+                if not word:
+                    continue
+                is_email = bool(re.fullmatch(r"[\w.-]+@[\w.-]+\.\w+", word))
+                is_phone = bool(re.fullmatch(PHONE_FULLMATCH, word))
+                is_vault_item = word.lower() in vault_tokens
+
+                if is_email or is_phone or is_vault_item:
+                    x = max(0, data["left"][i] - 3)
+                    y = max(0, data["top"][i] - 3)
+                    w = data["width"][i] + 6
+                    h = data["height"][i] + 6
+                    area = pil_img.crop((x, y, x + w, y + h))
+                    pil_img.paste(area.filter(ImageFilter.GaussianBlur(10)), (x, y))
+                    draw.rectangle([x, y, x + w, y + h], outline=(244, 63, 94), width=2)
+        except Exception:
+            pass
+
+        buffer = io.BytesIO()
+        pil_img.save(buffer, format="PNG")
+        safe_img_b64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
+
+        plan_text = "\n".join(ai_visible_plan) if ai_visible_plan else "No matching fields filled."
+        unmapped_text = (
+            f"\n\n⚠️ Human-in-the-Loop (Skipped / Needs Manual Input): {', '.join(unmapped_fields)}"
+            if unmapped_fields
+            else ""
+        )
+        action_summary = (
+            f"Target: '{page_title}' ({final_url})\n"
+            f"Fields Filled Locally: {filled_fields} | Form Submitted: {'Yes' if submitted else 'No (Preview Only)'}\n\n"
+            f"AI Safe Mapping Plan (Zero Raw PII Exposed to AI):\n{plan_text}{unmapped_text}"
+        )
+
+        return {
+            "title": page_title,
+            "filled_fields": filled_fields,
+            "submitted": submitted,
+            "action_summary": action_summary,
+            "masked_screenshot": f"data:image/png;base64,{safe_img_b64}",
+        }
+    except Exception as e:
+        return {"detail": f"{type(e).__name__}: {str(e)}"}
 
 @app.post("/scan-image")
 def scan_image(request: ImageScanRequest):

@@ -23,6 +23,7 @@
         <nav>
             <a href="#dashboard" class="nav-link active" onclick="setActiveNav(this)">🏠 Dashboard</a>
             <a href="#browser-agent" class="nav-link" onclick="setActiveNav(this)">🤖 AI Browser Agent</a>
+            <a href="#form-agent" class="nav-link" onclick="setActiveNav(this)">📝 Form-Filling Agent</a>
             <a href="#visual-scanner" class="nav-link" onclick="setActiveNav(this)">🖼️ Visual Scanner</a>
             <a href="#text-scanner" class="nav-link" onclick="setActiveNav(this)">🔍 Text PII Scanner</a>
             <a href="#protection" class="nav-link" onclick="setActiveNav(this)">🔒 Privacy Rules</a>
@@ -118,6 +119,64 @@
                     <div class="result-box" style="display:block; margin:0;">
                         <small>Sanitized Page Text Sent to AI:</small>
                         <div id="agentSanitizedText" class="masked-output" style="margin-top:6px; max-height:170px; overflow-y:auto;"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Autonomous Safe Form-Filling Agent -->
+        <section class="card full-card" id="form-agent">
+            <div class="card-header">
+                <div>
+                    <h3>📝 Safe Form-Filling Agent (Local Vault + Placeholder Injection)</h3>
+                    <p>AI maps fields using safe placeholders (<code>[USER_EMAIL]</code>, <code>[USER_PHONE]</code>), while Playwright injects your local vault data on-device via <code>/fill-form-agent</code>.</p>
+                </div>
+            </div>
+
+            <div class="visual-controls" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-bottom:12px;">
+                <input type="text" id="formUrlInput" value="https://httpbin.org/forms/post" placeholder="Form Page URL"
+                       style="padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
+                <input type="text" id="formGoalInput" placeholder="Task Instruction (e.g., Select Large pizza with Mushroom)"
+                       style="padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
+                <input type="text" id="vaultNameInput" placeholder="Local Vault: Your Full Name"
+                       style="padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
+                <input type="text" id="vaultEmailInput" placeholder="Local Vault: Your Email"
+                       style="padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
+                <input type="text" id="vaultPhoneInput" placeholder="Local Vault: Your Phone"
+                       style="padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
+                <input type="text" id="vaultNoteInput" placeholder="Local Vault: Default Note / Query"
+                       style="padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
+            </div>
+
+            <div style="margin-bottom:12px;">
+                <label style="display:block; font-size:0.85rem; margin-bottom:4px; opacity:0.85;">
+                    🔐 Custom Local Vault Fields (<code>key=value</code> per line — saved only in your browser's local storage, never sent to AI):
+                </label>
+                <textarea id="extraVaultInput" rows="2" placeholder="city=Indore&#10;pincode=452001&#10;college=SAGE University"
+                          style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-family:monospace;"></textarea>
+            </div>
+
+            <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.9rem;">
+                    <input type="checkbox" id="autoSubmitCheck">
+                    <span>Auto-Click Submit Button after filling</span>
+                </label>
+                <button class="btn-primary" id="runFormAgentBtn" onclick="runFormFillAgent()">⚡ Auto-Fill Form Safely</button>
+                <button type="button" onclick="saveLocalVault()" style="padding:10px 14px; border-radius:8px; border:1px solid #38bdf8; background:transparent; color:#38bdf8; cursor:pointer; font-weight:600;">💾 Save Vault Locally</button>
+                <button type="button" onclick="clearLocalVault()" style="padding:10px 14px; border-radius:8px; border:1px solid #f43f5e; background:transparent; color:#f43f5e; cursor:pointer; font-weight:600;">🧹 Clear Vault</button>
+            </div>
+
+            <p class="result-note" id="formAgentStatusMsg"></p>
+
+            <div class="compare-grid" id="formAgentOutputGrid" style="display:none; margin-top:12px;">
+                <div class="preview-box">
+                    <span class="tag-badge safe">FILLED FORM SCREENSHOT (PII MASKED FOR AI)</span>
+                    <div class="img-frame" id="formAgentSafeFrame"></div>
+                </div>
+                <div class="preview-box">
+                    <span class="tag-badge safe">AI PLACEHOLDER PLAN (ZERO RAW PII SEEN)</span>
+                    <div class="result-box" style="display:block; margin:0;">
+                        <div id="formAgentSummaryText" class="masked-output" style="white-space:pre-line;"></div>
                     </div>
                 </div>
             </div>
@@ -247,6 +306,7 @@
 
 <script>
 const API_BASE = window.location.port === "63342" ? "http://127.0.0.1:8000" : "";
+const VAULT_STORAGE_KEY = "privacy_ai_local_vault_v1";
 let isProtected = false;
 let totalScans = 0;
 let totalMasked = 0;
@@ -257,6 +317,45 @@ function setActiveNav(el) {
     document.querySelectorAll(".nav-link").forEach(link => link.classList.remove("active"));
     el.classList.add("active");
 }
+
+// Local Vault Persistence (browser localStorage only — never sent to cloud)
+function saveLocalVault(silent = false) {
+    const vaultData = {
+        name: document.getElementById("vaultNameInput").value,
+        email: document.getElementById("vaultEmailInput").value,
+        phone: document.getElementById("vaultPhoneInput").value,
+        note: document.getElementById("vaultNoteInput").value,
+        extra: document.getElementById("extraVaultInput").value
+    };
+    localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(vaultData));
+    if (!silent) {
+        document.getElementById("formAgentStatusMsg").innerText =
+            "💾 Vault saved securely in your browser's localStorage!";
+    }
+}
+
+function loadLocalVault() {
+    try {
+        const raw = localStorage.getItem(VAULT_STORAGE_KEY);
+        if (!raw) return;
+        const v = JSON.parse(raw);
+        if (v.name) document.getElementById("vaultNameInput").value = v.name;
+        if (v.email) document.getElementById("vaultEmailInput").value = v.email;
+        if (v.phone) document.getElementById("vaultPhoneInput").value = v.phone;
+        if (v.note) document.getElementById("vaultNoteInput").value = v.note;
+        if (v.extra) document.getElementById("extraVaultInput").value = v.extra;
+    } catch {}
+}
+
+function clearLocalVault() {
+    localStorage.removeItem(VAULT_STORAGE_KEY);
+    ["vaultNameInput", "vaultEmailInput", "vaultPhoneInput", "vaultNoteInput", "extraVaultInput"]
+        .forEach(id => document.getElementById(id).value = "");
+    document.getElementById("formAgentStatusMsg").innerText =
+        "🧹 Local Vault cleared from this browser.";
+}
+
+window.addEventListener("DOMContentLoaded", loadLocalVault);
 
 // Helper: Read current state of all 5 privacy toggles
 function getActiveRules() {
@@ -431,7 +530,67 @@ async function runBrowserAgent() {
     }
 }
 
-// 6. Direct Image Upload + Live Side-by-Side OpenCV/OCR Blur
+// 6. Safe Form-Filling Agent (Local Vault + Goal-Driven Choices)
+async function runFormFillAgent() {
+    const url = document.getElementById("formUrlInput").value.trim();
+    const statusMsg = document.getElementById("formAgentStatusMsg");
+    const btn = document.getElementById("runFormAgentBtn");
+    const grid = document.getElementById("formAgentOutputGrid");
+
+    if (!url) {
+        alert("Pehle form ka URL enter karo!");
+        return;
+    }
+
+    // Automatically persist current user's vault in browser localStorage
+    saveLocalVault(true);
+
+    btn.disabled = true;
+    btn.innerText = "⏳ Filling Form...";
+    statusMsg.innerText = "⏳ Playwright opening form, mapping safe placeholders & injecting local vault values...";
+
+    try {
+        const res = await fetch(`${API_BASE}/fill-form-agent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                url: url,
+                goal: document.getElementById("formGoalInput").value,
+                user_name: document.getElementById("vaultNameInput").value,
+                user_email: document.getElementById("vaultEmailInput").value,
+                user_phone: document.getElementById("vaultPhoneInput").value,
+                user_note: document.getElementById("vaultNoteInput").value,
+                extra_vault: document.getElementById("extraVaultInput").value,
+                auto_submit: document.getElementById("autoSubmitCheck").checked
+            })
+        });
+        const data = await res.json();
+
+        if (!res.ok || data.detail) {
+            statusMsg.innerText = `❌ Form Agent error: ${data.detail || "Could not fill form."}`;
+            return;
+        }
+
+        grid.style.display = "grid";
+        document.getElementById("formAgentSafeFrame").innerHTML = `<img src="${data.masked_screenshot}" alt="Filled Form Screenshot">`;
+        document.getElementById("formAgentSummaryText").innerText = data.action_summary;
+
+        totalScans++;
+        totalMasked += (data.filled_fields || 0);
+        document.getElementById("scanCount").innerText = totalScans;
+        document.getElementById("maskedCount").innerText = totalMasked;
+
+        statusMsg.innerText = `✅ Filled ${data.filled_fields} field(s) locally without exposing raw vault data to AI!`;
+        addLog(`Safe Form Agent filled ${data.filled_fields} field(s) on "${data.title}".`, "safe");
+    } catch {
+        statusMsg.innerText = "❌ Form Agent failed. Check karo FastAPI server chal raha hai.";
+    } finally {
+        btn.disabled = false;
+        btn.innerText = "⚡ Auto-Fill Form Safely";
+    }
+}
+
+// 7. Direct Image Upload + Live Side-by-Side OpenCV/OCR Blur
 function handleImageUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -502,7 +661,7 @@ async function scanUploadedImage() {
     }
 }
 
-// 7. Activity Log Helper
+// 8. Activity Log Helper
 function addLog(message, type) {
     const list = document.getElementById("activityList");
     const empty = list.querySelector(".empty-log");
