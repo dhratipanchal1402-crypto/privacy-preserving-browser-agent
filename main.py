@@ -26,6 +26,16 @@ face_cascade = cv2.CascadeClassifier(
     cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
 )
 
+PHONE_PATTERN = (
+    r"(?<!\d)(?:\+91[ -]?)?[6-9]"
+    r"(?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4}|\d{3}[ -]\d{3}[ -]\d{3})(?!\d)"
+)
+PHONE_FULLMATCH = (
+    r"(?:\+91[ -]?)?[6-9]"
+    r"(?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4}|\d{3}[ -]\d{3}[ -]\d{3})"
+)
+SECRET_LABELS = r"(?:password|passwd|pwd|passcode|pass|pin|otp|secret|api[_-]?key|token)"
+
 
 class ScanRequest(BaseModel):
     text: str
@@ -52,17 +62,31 @@ def mask_sensitive_data(
     mask_card: bool = True,
 ):
     if mask_email:
-        text = re.sub(r'\b[\w.-]+@[\w.-]+\.\w+\b', '[EMAIL]', text)
+        text = re.sub(r"\b[\w.-]+@[\w.-]+\.\w+\b", "[EMAIL]", text)
 
-    if mask_phone:
-        text = re.sub(r'(?<!\d)(?:\+91[- ]?)?[6-9]\d{4}[ -]?\d{5}(?!\d)', '[PHONE]', text)
-
-    if mask_id:
-        text = re.sub(r'(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)', '[AADHAAR]', text)
-        text = re.sub(r'\b[A-Z]{5}\d{4}[A-Z]\b', '[PAN]', text, flags=re.IGNORECASE)
+    # Mask passwords, OTPs, PINs, API keys, and tokens
+    text = re.sub(
+        r"\b(password|passwd|pwd|passcode|pass|pin|otp|secret|api[_ -]?key|token)\s*[:=\-]\s*([^\s,;\n]+)",
+        r"\1: [PASSWORD]",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"\b(password|passwd|pwd|passcode|pin|otp)\s+(is|hai)\s+([^\s,;\n]+)",
+        r"\1 \2 [PASSWORD]",
+        text,
+        flags=re.IGNORECASE,
+    )
 
     if mask_card:
-        text = re.sub(r'(?<!\d)(?:\d[ -]?){13,19}(?!\d)', '[CARD NUMBER]', text)
+        text = re.sub(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)", "[CARD NUMBER]", text)
+
+    if mask_id:
+        text = re.sub(r"(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)", "[AADHAAR]", text)
+        text = re.sub(r"\b[A-Z]{5}\s?\d{4}\s?[A-Z]\b", "[PAN]", text, flags=re.IGNORECASE)
+
+    if mask_phone:
+        text = re.sub(PHONE_PATTERN, "[PHONE]", text)
 
     return text
 
@@ -137,18 +161,32 @@ async def scan_image_upload(
         )
 
         data = pytesseract.image_to_data(pil_img, output_type=pytesseract.Output.DICT)
+        prev_was_secret_label = False
+
         for i, raw_word in enumerate(data["text"]):
-            word = raw_word.strip().strip(".,;:()[]{}")
+            stripped = raw_word.strip()
+            word = stripped.strip(".,;:()[]{}")
             if not word:
                 continue
 
-            is_email = mask_email and bool(re.fullmatch(r'[\w.-]+@[\w.-]+\.\w+', word))
-            is_phone = mask_phone and bool(re.fullmatch(r'(?:\+91[- ]?)?[6-9]\d{4}[ -]?\d{5}', word))
-            is_pan = mask_id and bool(re.fullmatch(r'[A-Z]{5}\d{4}[A-Z]', word, flags=re.IGNORECASE))
-            is_id_num = mask_id and bool(re.fullmatch(r'\d{12}', word))
-            is_card = mask_card and bool(re.fullmatch(r'\d{13,19}', word))
+            if re.fullmatch(SECRET_LABELS, word, flags=re.IGNORECASE):
+                prev_was_secret_label = True
+                continue
 
-            if is_email or is_phone or is_pan or is_id_num or is_card:
+            is_secret_val = prev_was_secret_label or bool(
+                re.match(rf"^{SECRET_LABELS}[:=\-].+", stripped, flags=re.IGNORECASE)
+            )
+            prev_was_secret_label = False
+
+            is_email = mask_email and bool(re.fullmatch(r"[\w.-]+@[\w.-]+\.\w+", word))
+            is_phone = mask_phone and bool(re.fullmatch(PHONE_FULLMATCH, word))
+            is_pan = mask_id and bool(
+                re.fullmatch(r"[A-Z]{5}\d{4}[A-Z]", word, flags=re.IGNORECASE)
+            )
+            is_id_num = mask_id and bool(re.fullmatch(r"\d{12}", word))
+            is_card = mask_card and bool(re.fullmatch(r"\d{13,19}", word))
+
+            if is_email or is_phone or is_pan or is_id_num or is_card or is_secret_val:
                 x = max(0, data["left"][i] - 3)
                 y = max(0, data["top"][i] - 3)
                 w = data["width"][i] + 6
@@ -162,7 +200,6 @@ async def scan_image_upload(
     except Exception:
         ocr_note = "Face blur done (Tesseract OCR exe not found on this PC for text blur)."
 
-    # Convert final masked image to Base64 so frontend can show it live
     buffer = io.BytesIO()
     pil_img.save(buffer, format="PNG")
     img_base64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
@@ -179,7 +216,6 @@ async def scan_image_upload(
 # Module 5: Safe AI Browser Agent Action (operates strictly on sanitized context)
 @app.post("/safe-ai-action")
 def safe_ai_action(request: SafeActionRequest):
-    # Extra local safety guardrail so raw PII can never pass through
     safe_payload = mask_sensitive_data(request.sanitized_text.strip())
 
     if not safe_payload:
@@ -188,7 +224,7 @@ def safe_ai_action(request: SafeActionRequest):
         }
 
     redacted_tags = re.findall(
-        r'\[(EMAIL|PHONE|AADHAAR|PAN|CARD NUMBER)\]', safe_payload
+        r"\[(EMAIL|PHONE|AADHAAR|PAN|CARD NUMBER|PASSWORD)\]", safe_payload
     )
     tag_summary = {}
     for tag in redacted_tags:
@@ -212,7 +248,7 @@ def safe_ai_action(request: SafeActionRequest):
             "1. Verified context received with 0 raw PII bytes exposed.",
             f"2. Detected {len(redacted_tags)} protected placeholder(s) that must stay local.",
             "3. Safe non-sensitive content is ready for browser automation (navigation/form fill).",
-            "4. Recommended action: Keep sensitive inputs masked and request user confirmation before submitting."
+            "4. Recommended action: Keep sensitive inputs masked and request user confirmation before submitting.",
         ]
         agent_output = "\n".join(steps)
     else:  # summarize
@@ -241,22 +277,43 @@ def safe_ai_action(request: SafeActionRequest):
 def scan_image(request: ImageScanRequest):
     image = Image.open(request.image_path).convert("RGB")
     data = pytesseract.image_to_data(image, output_type=pytesseract.Output.DICT)
+    detected_items = 0
+    prev_was_secret_label = False
 
-    for i, word in enumerate(data["text"]):
-        word = word.strip()
+    for i, raw_word in enumerate(data["text"]):
+        stripped = raw_word.strip()
+        word = stripped.strip(".,;:()[]{}")
         if not word:
             continue
-        is_email = re.fullmatch(r'[\w.-]+@[\w.-]+\.\w+', word)
-        is_phone = re.fullmatch(r'(?:\+91[- ]?)?[6-9]\d{4}[ -]?\d{5}', word)
-        if is_email or is_phone:
+
+        if re.fullmatch(SECRET_LABELS, word, flags=re.IGNORECASE):
+            prev_was_secret_label = True
+            continue
+
+        is_secret_val = prev_was_secret_label or bool(
+            re.match(rf"^{SECRET_LABELS}[:=\-].+", stripped, flags=re.IGNORECASE)
+        )
+        prev_was_secret_label = False
+
+        is_email = bool(re.fullmatch(r"[\w.-]+@[\w.-]+\.\w+", word))
+        is_phone = bool(re.fullmatch(PHONE_FULLMATCH, word))
+        is_pan = bool(re.fullmatch(r"[A-Z]{5}\d{4}[A-Z]", word, flags=re.IGNORECASE))
+        is_id_num = bool(re.fullmatch(r"\d{12}", word))
+        is_card = bool(re.fullmatch(r"\d{13,19}", word))
+
+        if is_email or is_phone or is_pan or is_id_num or is_card or is_secret_val:
             x, y, w, h = data["left"][i], data["top"][i], data["width"][i], data["height"][i]
             area = image.crop((x, y, x + w, y + h))
             image.paste(area.filter(ImageFilter.GaussianBlur(10)), (x, y))
+            detected_items += 1
 
-    output_path = request.image_path.replace(".png", "_masked.png")
+    output_path = re.sub(r"(\.[^.]+)$", r"_masked\1", request.image_path)
     image.save(output_path)
-    return {"message": "Image masking completed!", "masked_image_path": output_path}
+    return {
+        "message": "Image masking completed!",
+        "masked_image_path": output_path,
+        "detected_items": detected_items,
+    }
 
 
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
-# END OF MAIN.PYS

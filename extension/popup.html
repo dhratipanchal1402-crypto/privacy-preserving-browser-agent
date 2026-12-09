@@ -1,68 +1,166 @@
 <!DOCTYPE html>
-
-<html>
+<html lang="en">
 <head>
-    <title>Privacy Agent</title>
+    <meta charset="UTF-8">
+    <title>PrivacyAI Shield</title>
     <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
-            width: 300px;
-            padding: 15px;
-            font-family: Arial;
+            width: 340px;
+            font-family: "Segoe UI", system-ui, sans-serif;
+            background: #071614;
+            color: #ecf7f5;
+            padding: 16px;
         }
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(16, 185, 129, 0.2);
+            margin-bottom: 14px;
+        }
+        .logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #0f766e, #10b981);
+            display: grid;
+            place-items: center;
+            font-size: 18px;
+        }
+        .header h2 { font-size: 16px; color: #ffffff; }
+        .header small { font-size: 11px; color: #82b5ab; }
 
-```
-    button {
-        padding: 10px;
-        margin: 5px 2px;
-        cursor: pointer;
-    }
+        .card {
+            background: #0e2421;
+            border: 1px solid rgba(16, 185, 129, 0.22);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+        .row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+        .label-title { font-size: 13px; font-weight: 600; color: #ffffff; }
+        .label-sub { font-size: 11px; color: #8cbab1; margin-top: 2px; }
 
-    #result {
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-    }
+        .switch { position: relative; display: inline-block; width: 42px; height: 22px; flex-shrink: 0; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; inset: 0;
+            background: #334e49; border-radius: 999px; cursor: pointer; transition: 0.25s;
+        }
+        .slider::before {
+            content: ""; position: absolute; height: 16px; width: 16px;
+            left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: 0.25s;
+        }
+        .switch input:checked + .slider { background: linear-gradient(135deg, #0f766e, #10b981); }
+        .switch input:checked + .slider::before { transform: translateX(20px); }
 
-    #permission {
-        display: none;
-        margin-top: 15px;
-    }
-
-    #yesBtn {
-        background: green;
-        color: white;
-    }
-
-    #noBtn {
-        background: #b22222;
-        color: white;
-    }
-</style>
-```
-
+        button {
+            border: none;
+            border-radius: 9px;
+            padding: 10px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s ease;
+        }
+        button:hover { opacity: 0.92; }
+        .btn-primary {
+            width: 100%;
+            background: linear-gradient(135deg, #0f766e, #10b981);
+            color: #ffffff;
+            margin-top: 10px;
+        }
+        .status-text {
+            margin-top: 10px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #34d399;
+        }
+        #result {
+            margin-top: 8px;
+            max-height: 110px;
+            overflow-y: auto;
+            font-size: 11.5px;
+            line-height: 1.5;
+            color: #c5e3dd;
+            background: #06110f;
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid rgba(16, 185, 129, 0.16);
+            white-space: pre-wrap;
+            display: none;
+        }
+        #permission {
+            display: none;
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        #permission p {
+            font-size: 12.5px;
+            color: #fde68a;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        .btn-row { display: flex; gap: 8px; }
+        .btn-yes { flex: 1; background: #10b981; color: #052e25; }
+        .btn-no { flex: 1; background: #263f3b; color: #e2f2ef; border: 1px solid #3c5f59; }
+        .footer {
+            text-align: center;
+            font-size: 11px;
+            color: #6b9a91;
+        }
+    </style>
 </head>
-
 <body>
 
-```
-<h3>Privacy Agent 🔐</h3>
+    <div class="header">
+        <div class="logo">🛡️</div>
+        <div>
+            <h2>PrivacyAI Shield</h2>
+            <small>On-Device PII &amp; Vision Blocker</small>
+        </div>
+    </div>
 
-<button id="scanBtn">Scan This Page</button>
+    <div class="card">
+        <div class="row">
+            <div>
+                <div class="label-title">Live External AI Shield</div>
+                <div class="label-sub" id="shieldState">Active — Blocking Text + Face Uploads</div>
+            </div>
+            <label class="switch">
+                <input type="checkbox" id="shieldToggle" checked>
+                <span class="slider"></span>
+            </label>
+        </div>
+    </div>
 
-<p id="status">Ready to scan.</p>
+    <div class="card">
+        <div class="label-title">Current Webpage PII Scanner</div>
+        <div class="label-sub">Scan this tab and choose Yes/No before masking.</div>
 
-<div id="result"></div>
+        <button id="scanBtn" class="btn-primary">🔍 Scan Current Page</button>
+        <div id="status" class="status-text"></div>
+        <div id="result"></div>
 
-<div id="permission">
-    <p> Sensitive information detected!</p>
-    <p>Do you want to mask it?</p>
+        <div id="permission">
+            <p>⚠️ Mask sensitive details on this page?</p>
+            <div class="btn-row">
+                <button id="yesBtn" class="btn-yes">Yes, Mask</button>
+                <button id="noBtn" class="btn-no">No, Skip</button>
+            </div>
+        </div>
+    </div>
 
-    <button id="yesBtn">Yes, Mask Data</button>
+    <div class="footer">Local FastAPI Engine • Zero Cloud PII Leak</div>
 
-    <button id="noBtn">No, Continue</button>
-</div>
-
-<script src="popup.js"></script>
-```
-
+    <script src="popup.js"></script>
 </body>
 </html>
