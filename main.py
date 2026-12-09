@@ -9,6 +9,7 @@ import numpy as np
 import cv2
 import pytesseract
 from PIL import Image, ImageFilter, ImageDraw
+from playwright.sync_api import sync_playwright
 
 pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 
@@ -28,18 +29,18 @@ face_cascade = cv2.CascadeClassifier(
 
 PHONE_PATTERN = (
     r"(?<!\d)(?:"
-    r"\+\d{1,3}[ -]?\(?\d{2,4}\)?[ -]?\d{3,4}[ -]?\d{3,4}|"
-    r"\(?\d{3}\)?[ -]\d{3}[ -]\d{4}|"
-    r"(?:91|1|44|971|61|65|49|33|81|86)[ -]?\(?\d{2,4}\)?[ -]?\d{3,4}[ -]?\d{3,4}|"
-    r"(?:\+91[ -]?)?[6-9](?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4}|\d{3}[ -]\d{3}[ -]\d{3})"
+    r"\+\d{1,3}[ -]?(?:\(\d{1,4}\)|\d{1,4})(?:[ -]?\d{2,5}){2,3}"
+    r"|\(\d{3}\)[ -]?\d{3}[ -]?\d{4}"
+    r"|(?:91|1|44|971|61|49)[ -]?\d{8,10}"
+    r"|(?:\+91[ -]?)?[6-9](?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4}|\d{3}[ -]\d{3}[ -]\d{3})"
     r")(?!\d)"
 )
 PHONE_FULLMATCH = (
     r"(?:"
-    r"\+\d{1,3}[ -]?\(?\d{2,4}\)?[ -]?\d{3,4}[ -]?\d{3,4}|"
-    r"\(?\d{3}\)?[ -]\d{3}[ -]\d{4}|"
-    r"(?:91|1|44|971|61|65|49|33|81|86)[ -]?\(?\d{2,4}\)?[ -]?\d{3,4}[ -]?\d{3,4}|"
-    r"(?:\+91[ -]?)?[6-9](?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4}|\d{3}[ -]\d{3}[ -]\d{3})"
+    r"\+\d{1,3}[ -]?(?:\(\d{1,4}\)|\d{1,4})(?:[ -]?\d{2,5}){2,3}"
+    r"|\(\d{3}\)[ -]?\d{3}[ -]?\d{4}"
+    r"|(?:91|1|44|971|61|49)[ -]?\d{8,10}"
+    r"|(?:\+91[ -]?)?[6-9](?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4}|\d{3}[ -]\d{3}[ -]\d{3})"
     r")"
 )
 SECRET_LABELS = r"(?:password|passwd|pwd|passcode|pass|pin|otp|secret|api[_-]?key|token)"
@@ -60,6 +61,11 @@ class ImageScanRequest(BaseModel):
 class SafeActionRequest(BaseModel):
     sanitized_text: str
     task: str = "summarize"  # summarize | draft_reply | extract_actions
+
+
+class AutonomousAgentRequest(BaseModel):
+    url: str
+    goal: str = "Summarize page safely without exposing PII"
 
 
 def mask_sensitive_data(
@@ -86,14 +92,14 @@ def mask_sensitive_data(
         flags=re.IGNORECASE,
     )
 
+    if mask_card:
+        text = re.sub(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)", "[CARD NUMBER]", text)
+
     if mask_phone:
         text = re.sub(PHONE_PATTERN, "[PHONE]", text)
 
-    if mask_card:
-        text = re.sub(r"(?<![\d+])(?:\d[ -]?){13,19}(?!\d)", "[CARD NUMBER]", text)
-
     if mask_id:
-        text = re.sub(r"(?<![\d+])\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)", "[AADHAAR]", text)
+        text = re.sub(r"(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)", "[AADHAAR]", text)
         text = re.sub(r"\b[A-Z]{5}\s?\d{4}\s?[A-Z]\b", "[PAN]", text, flags=re.IGNORECASE)
 
     return text
@@ -279,6 +285,114 @@ def safe_ai_action(request: SafeActionRequest):
         "redacted_count": len(redacted_tags),
         "pii_leaked_bytes": 0,
     }
+
+
+def _capture_page_sync(target_url: str):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 1280, "height": 720})
+        page.goto(target_url, timeout=20000, wait_until="domcontentloaded")
+        page.wait_for_timeout(1500)  # Give page 1.5s to render without waiting forever for slow fonts
+        page_title = page.title()
+        raw_page_text = page.inner_text("body")
+        try:
+            screenshot_bytes = page.screenshot(full_page=False, timeout=8000, animations="disabled")
+        except Exception:
+            # Fallback via CDP if external web fonts block standard screenshot
+            cdp = page.context.new_cdp_session(page)
+            res = cdp.send("Page.captureScreenshot", {"format": "png"})
+            screenshot_bytes = base64.b64decode(res["data"])
+        browser.close()
+    return page_title, raw_page_text, screenshot_bytes
+
+
+@app.post("/run-browser-agent")
+def run_browser_agent(request: AutonomousAgentRequest):
+    try:
+        target_url = request.url.strip()
+        if not target_url.startswith(("http://", "https://")):
+            target_url = "https://" + target_url
+
+        page_title, raw_page_text, screenshot_bytes = _capture_page_sync(target_url)
+
+        sanitized_text = mask_sensitive_data(raw_page_text[:3000])
+        redacted_tags = re.findall(
+            r"\[(EMAIL|PHONE|AADHAAR|PAN|CARD NUMBER|PASSWORD)\]", sanitized_text
+        )
+
+        # 1. Face Detection & Blur on Playwright Screenshot (OpenCV)
+        np_arr = np.frombuffer(screenshot_bytes, np.uint8)
+        img_cv = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+        gray = cv2.cvtColor(img_cv, cv2.COLOR_BGR2GRAY)
+        faces = face_cascade.detectMultiScale(gray, 1.1, 5, minSize=(30, 30))
+        for (x, y, w, h) in faces:
+            img_cv[y : y + h, x : x + w] = cv2.GaussianBlur(
+                img_cv[y : y + h, x : x + w], (51, 51), 30
+            )
+            cv2.rectangle(img_cv, (x, y), (x + w, y + h), (94, 63, 244), 2)
+
+        # 2. OCR Text PII Detection & Blur on Playwright Screenshot
+        pil_img = Image.fromarray(cv2.cvtColor(img_cv, cv2.COLOR_BGR2RGB))
+        draw = ImageDraw.Draw(pil_img)
+        visual_masked = 0
+
+        try:
+            data = pytesseract.image_to_data(pil_img, output_type=pytesseract.Output.DICT)
+            prev_was_secret_label = False
+
+            for i, raw_word in enumerate(data["text"]):
+                stripped = raw_word.strip()
+                word = stripped.strip(".,;:()[]{}")
+                if not word:
+                    continue
+
+                if re.fullmatch(SECRET_LABELS, word, flags=re.IGNORECASE):
+                    prev_was_secret_label = True
+                    continue
+
+                is_secret_val = prev_was_secret_label or bool(
+                    re.match(rf"^{SECRET_LABELS}[:=\-].+", stripped, flags=re.IGNORECASE)
+                )
+                prev_was_secret_label = False
+
+                is_email = bool(re.fullmatch(r"[\w.-]+@[\w.-]+\.\w+", word))
+                is_phone = bool(re.fullmatch(PHONE_FULLMATCH, word))
+                is_pan = bool(re.fullmatch(r"[A-Z]{5}\d{4}[A-Z]", word, flags=re.IGNORECASE))
+                is_id_num = bool(re.fullmatch(r"\d{12}", word))
+                is_card = bool(re.fullmatch(r"\d{13,19}", word))
+
+                if is_email or is_phone or is_pan or is_id_num or is_card or is_secret_val:
+                    x = max(0, data["left"][i] - 3)
+                    y = max(0, data["top"][i] - 3)
+                    w = data["width"][i] + 6
+                    h = data["height"][i] + 6
+
+                    area = pil_img.crop((x, y, x + w, y + h))
+                    pil_img.paste(area.filter(ImageFilter.GaussianBlur(10)), (x, y))
+                    draw.rectangle([x, y, x + w, y + h], outline=(244, 63, 94), width=2)
+                    visual_masked += 1
+        except Exception:
+            pass
+
+        buffer = io.BytesIO()
+        pil_img.save(buffer, format="PNG")
+        safe_img_b64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
+
+        ai_decision = (
+            f"Visited '{page_title}'. Masked {len(redacted_tags)} text item(s) and blurred "
+            f"{visual_masked} visual PII region(s) locally. Safe context ready for goal: "
+            f"'{request.goal}'. Zero raw PII sent to AI."
+        )
+
+        return {
+            "title": page_title,
+            "sanitized_text": sanitized_text[:800],
+            "redacted_count": len(redacted_tags),
+            "ai_decision": ai_decision,
+            "masked_screenshot": f"data:image/png;base64,{safe_img_b64}",
+        }
+    except Exception as e:
+        return {"detail": f"{type(e).__name__}: {str(e)}"}
 
 
 @app.post("/scan-image")

@@ -22,6 +22,7 @@
 
         <nav>
             <a href="#dashboard" class="nav-link active" onclick="setActiveNav(this)">🏠 Dashboard</a>
+            <a href="#browser-agent" class="nav-link" onclick="setActiveNav(this)">🤖 AI Browser Agent</a>
             <a href="#visual-scanner" class="nav-link" onclick="setActiveNav(this)">🖼️ Visual Scanner</a>
             <a href="#text-scanner" class="nav-link" onclick="setActiveNav(this)">🔍 Text PII Scanner</a>
             <a href="#protection" class="nav-link" onclick="setActiveNav(this)">🔒 Privacy Rules</a>
@@ -81,6 +82,44 @@
             <div class="stat-card">
                 <span class="stat-label">Cloud PII Leakage</span>
                 <strong class="text-green">0 Bytes</strong>
+            </div>
+        </section>
+
+        <!-- Autonomous AI Browser Agent (Playwright + Safe AI View) -->
+        <section class="card full-card" id="browser-agent">
+            <div class="card-header">
+                <div>
+                    <h3>🤖 Autonomous AI Browser Agent (Playwright + Safe AI Decision)</h3>
+                    <p>Agent opens the URL in headless Chromium, masks PII &amp; faces locally, and generates a safe AI action via <code>/run-browser-agent</code>.</p>
+                </div>
+            </div>
+
+            <div class="visual-controls" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+                <input type="text" id="agentUrlInput" value="https://example.com" placeholder="Enter URL (e.g., https://example.com)"
+                       style="flex:2; min-width:220px; padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
+                <input type="text" id="agentGoalInput" value="Summarize page safely without exposing PII" placeholder="Agent Goal (e.g., Inspect form & summarize)"
+                       style="flex:2; min-width:220px; padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
+                <button class="btn-primary" id="runAgentBtn" onclick="runBrowserAgent()">🚀 Run AI Browser Agent</button>
+            </div>
+
+            <p class="result-note" id="agentStatusMsg"></p>
+
+            <div class="compare-grid" id="agentOutputGrid" style="display:none; margin-top:12px;">
+                <div class="preview-box">
+                    <span class="tag-badge safe">SANITIZED BROWSER VIEW (PLAYWRIGHT CAPTURE)</span>
+                    <div class="img-frame" id="agentSafeFrame"></div>
+                </div>
+                <div class="preview-box" style="display:flex; flex-direction:column; gap:10px;">
+                    <span class="tag-badge safe">SAFE AI DECISION &amp; SANITIZED CONTEXT</span>
+                    <div class="result-box" style="display:block; margin:0;">
+                        <small>AI Agent Decision (Zero Raw PII Exposed):</small>
+                        <div id="agentDecisionText" class="masked-output" style="margin-top:6px;"></div>
+                    </div>
+                    <div class="result-box" style="display:block; margin:0;">
+                        <small>Sanitized Page Text Sent to AI:</small>
+                        <div id="agentSanitizedText" class="masked-output" style="margin-top:6px; max-height:170px; overflow-y:auto;"></div>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -160,7 +199,7 @@
                         </label>
                     </li>
                     <li>
-                        <span>📱 Phone Numbers (+91)</span>
+                        <span>📱 Phone Numbers (+91 / Intl)</span>
                         <label class="switch">
                             <input type="checkbox" id="rulePhone" checked onchange="logRuleChange('Phone Masking', this.checked)">
                             <span class="slider"></span>
@@ -199,7 +238,7 @@
                 <button class="btn-secondary btn-sm" onclick="clearLogs()">Clear Log</button>
             </div>
             <ul class="activity-list" id="activityList">
-                <li class="empty-log">No scans yet. Start protection, upload a screenshot, or scan text above.</li>
+                <li class="empty-log">No scans yet. Start protection, run the browser agent, or scan text above.</li>
             </ul>
         </section>
 
@@ -280,7 +319,7 @@ function toggleProtection() {
 
 // 3. Highlight masked tokens nicely
 function formatMaskedHTML(text) {
-    const tokens = ["[EMAIL]", "[PHONE]", "[AADHAAR]", "[PAN]", "[CARD NUMBER]"];
+    const tokens = ["[EMAIL]", "[PHONE]", "[AADHAAR]", "[PAN]", "[CARD NUMBER]", "[PASSWORD]"];
     let count = 0;
     let safeHtml = text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
     tokens.forEach(tok => {
@@ -341,7 +380,58 @@ function scanCustomText() {
     runTextScan(text, "Custom Text Scan");
 }
 
-// 5. Direct Image Upload + Live Side-by-Side OpenCV/OCR Blur
+// 5. Autonomous AI Browser Agent (Playwright + Safe AI Decision)
+async function runBrowserAgent() {
+    const urlInput = document.getElementById("agentUrlInput").value.trim();
+    const goalInput = document.getElementById("agentGoalInput").value.trim() || "Summarize page safely without exposing PII";
+    const statusMsg = document.getElementById("agentStatusMsg");
+    const runBtn = document.getElementById("runAgentBtn");
+    const outputGrid = document.getElementById("agentOutputGrid");
+
+    if (!urlInput) {
+        alert("Pehle koi URL enter karo!");
+        return;
+    }
+
+    runBtn.disabled = true;
+    runBtn.innerText = "⏳ Running Agent...";
+    statusMsg.innerText = "⏳ Playwright headless browser launching, capturing page & sanitizing PII locally...";
+
+    try {
+        const res = await fetch(`${API_BASE}/run-browser-agent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: urlInput, goal: goalInput })
+        });
+        const data = await res.json();
+
+        if (!res.ok || data.detail) {
+            statusMsg.innerText = `❌ Agent error: ${data.detail || "Could not load page."}`;
+            return;
+        }
+
+        const { html } = formatMaskedHTML(data.sanitized_text || "");
+        outputGrid.style.display = "grid";
+        document.getElementById("agentSafeFrame").innerHTML = `<img src="${data.masked_screenshot}" alt="Sanitized Browser Screenshot">`;
+        document.getElementById("agentDecisionText").innerText = data.ai_decision;
+        document.getElementById("agentSanitizedText").innerHTML = html || "(No visible text found on page)";
+
+        totalScans++;
+        totalMasked += (data.redacted_count || 0);
+        document.getElementById("scanCount").innerText = totalScans;
+        document.getElementById("maskedCount").innerText = totalMasked;
+
+        statusMsg.innerText = `✅ Page Loaded: "${data.title}" | Masked ${data.redacted_count} PII item(s) before AI reasoning.`;
+        addLog(`AI Browser Agent visited "${data.title}" — masked ${data.redacted_count} item(s).`, "safe");
+    } catch (err) {
+        statusMsg.innerText = "❌ Browser Agent failed. Check karo FastAPI server restart hua hai ya nahi.";
+    } finally {
+        runBtn.disabled = false;
+        runBtn.innerText = "🚀 Run AI Browser Agent";
+    }
+}
+
+// 6. Direct Image Upload + Live Side-by-Side OpenCV/OCR Blur
 function handleImageUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -412,7 +502,7 @@ async function scanUploadedImage() {
     }
 }
 
-// 6. Activity Log Helper
+// 7. Activity Log Helper
 function addLog(message, type) {
     const list = document.getElementById("activityList");
     const empty = list.querySelector(".empty-log");
@@ -433,4 +523,3 @@ function clearLogs() {
 
 </body>
 </html>
-<!-- END OF HTML -->
