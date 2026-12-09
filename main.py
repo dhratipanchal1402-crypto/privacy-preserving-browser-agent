@@ -27,12 +27,20 @@ face_cascade = cv2.CascadeClassifier(
 )
 
 PHONE_PATTERN = (
-    r"(?<!\d)(?:\+91[ -]?)?[6-9]"
-    r"(?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4}|\d{3}[ -]\d{3}[ -]\d{3})(?!\d)"
+    r"(?<!\d)(?:"
+    r"\+\d{1,3}[ -]?\(?\d{2,4}\)?[ -]?\d{3,4}[ -]?\d{3,4}|"
+    r"\(?\d{3}\)?[ -]\d{3}[ -]\d{4}|"
+    r"(?:91|1|44|971|61|65|49|33|81|86)[ -]?\(?\d{2,4}\)?[ -]?\d{3,4}[ -]?\d{3,4}|"
+    r"(?:\+91[ -]?)?[6-9](?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4}|\d{3}[ -]\d{3}[ -]\d{3})"
+    r")(?!\d)"
 )
 PHONE_FULLMATCH = (
-    r"(?:\+91[ -]?)?[6-9]"
-    r"(?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4}|\d{3}[ -]\d{3}[ -]\d{3})"
+    r"(?:"
+    r"\+\d{1,3}[ -]?\(?\d{2,4}\)?[ -]?\d{3,4}[ -]?\d{3,4}|"
+    r"\(?\d{3}\)?[ -]\d{3}[ -]\d{4}|"
+    r"(?:91|1|44|971|61|65|49|33|81|86)[ -]?\(?\d{2,4}\)?[ -]?\d{3,4}[ -]?\d{3,4}|"
+    r"(?:\+91[ -]?)?[6-9](?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4}|\d{3}[ -]\d{3}[ -]\d{3})"
+    r")"
 )
 SECRET_LABELS = r"(?:password|passwd|pwd|passcode|pass|pin|otp|secret|api[_-]?key|token)"
 
@@ -78,15 +86,15 @@ def mask_sensitive_data(
         flags=re.IGNORECASE,
     )
 
-    if mask_card:
-        text = re.sub(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)", "[CARD NUMBER]", text)
-
-    if mask_id:
-        text = re.sub(r"(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)", "[AADHAAR]", text)
-        text = re.sub(r"\b[A-Z]{5}\s?\d{4}\s?[A-Z]\b", "[PAN]", text, flags=re.IGNORECASE)
-
     if mask_phone:
         text = re.sub(PHONE_PATTERN, "[PHONE]", text)
+
+    if mask_card:
+        text = re.sub(r"(?<![\d+])(?:\d[ -]?){13,19}(?!\d)", "[CARD NUMBER]", text)
+
+    if mask_id:
+        text = re.sub(r"(?<![\d+])\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)", "[AADHAAR]", text)
+        text = re.sub(r"\b[A-Z]{5}\s?\d{4}\s?[A-Z]\b", "[PAN]", text, flags=re.IGNORECASE)
 
     return text
 
