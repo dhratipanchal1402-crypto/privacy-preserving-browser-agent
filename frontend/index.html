@@ -5,6 +5,45 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PrivacyAI — Visual Perception Browser Agent</title>
     <link rel="stylesheet" href="style.css">
+    <style>
+        /* Soft Light-Gray Input Theme Matching the Light Dashboard */
+        .light-input,
+        .visual-controls input[type="text"],
+        #form-agent textarea,
+        #text-scanner textarea {
+            background: #f1f5f9 !important;
+            border: 1px solid #cbd5e1 !important;
+            color: #0f172a !important;
+            border-radius: 8px;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+        .light-input::placeholder,
+        .visual-controls input[type="text"]::placeholder,
+        #form-agent textarea::placeholder,
+        #text-scanner textarea::placeholder {
+            color: #64748b !important;
+        }
+        .light-input:focus,
+        .visual-controls input[type="text"]:focus,
+        #form-agent textarea:focus,
+        #text-scanner textarea:focus {
+            outline: none !important;
+            background: #ffffff !important;
+            border-color: #0284c7 !important;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14) !important;
+        }
+        .doc-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            background: #e2e8f0;
+            color: #1e293b;
+            font-size: 0.84rem;
+            font-weight: 600;
+        }
+    </style>
 </head>
 <body>
 
@@ -22,9 +61,9 @@
 
         <nav>
             <a href="#dashboard" class="nav-link active" onclick="setActiveNav(this)">🏠 Dashboard</a>
-            <a href="#browser-agent" class="nav-link" onclick="setActiveNav(this)">🤖 AI Browser Agent</a>
+            <a href="#browser-agent" class="nav-link" onclick="setActiveNav(this)">🤖 AI Browser &amp; Doc Agent</a>
             <a href="#form-agent" class="nav-link" onclick="setActiveNav(this)">📝 Form-Filling Agent</a>
-            <a href="#visual-scanner" class="nav-link" onclick="setActiveNav(this)">🖼️ Visual Scanner</a>
+            <a href="#visual-scanner" class="nav-link" onclick="setActiveNav(this)">🖼️ Visual &amp; Doc Scanner</a>
             <a href="#text-scanner" class="nav-link" onclick="setActiveNav(this)">🔍 Text PII Scanner</a>
             <a href="#protection" class="nav-link" onclick="setActiveNav(this)">🔒 Privacy Rules</a>
             <a href="#activity" class="nav-link" onclick="setActiveNav(this)">📋 Activity Log</a>
@@ -45,7 +84,7 @@
         <header class="top-header">
             <div>
                 <h1>Privacy-Preserving Browser Agent</h1>
-                <p>On-device computer vision layer that masks sensitive info before AI sees your screen.</p>
+                <p>On-device computer vision layer that masks sensitive info before AI sees your screen or documents.</p>
             </div>
             <div class="header-actions">
                 <span class="status-pill inactive" id="statusPill">● Protection Off</span>
@@ -55,7 +94,7 @@
 
         <!-- 5-Module Architecture Pipeline Strip -->
         <section class="pipeline">
-            <div class="pipe-step" id="step1"><span>1</span> Capture Webpage</div>
+            <div class="pipe-step" id="step1"><span>1</span> Capture Web / Doc</div>
             <div class="pipe-arrow">→</div>
             <div class="pipe-step" id="step2"><span>2</span> On-Device CV</div>
             <div class="pipe-arrow">→</div>
@@ -86,38 +125,49 @@
             </div>
         </section>
 
-        <!-- Autonomous AI Browser Agent (Playwright + Safe AI View) -->
+        <!-- Autonomous AI Browser & Document Agent -->
         <section class="card full-card" id="browser-agent">
             <div class="card-header">
                 <div>
-                    <h3>🤖 Autonomous AI Browser Agent (Playwright + Safe AI Decision)</h3>
-                    <p>Agent opens the URL in headless Chromium, masks PII &amp; faces locally, and generates a safe AI action via <code>/run-browser-agent</code>.</p>
+                    <h3>🤖 Autonomous AI Browser &amp; Document Agent (Playwright + Safe AI Decision)</h3>
+                    <p>Analyze any live URL or upload any document (PDF, DOCX, XLSX, CSV, TXT, JSON, MD) — PII &amp; faces are masked locally before generating a safe summary.</p>
                 </div>
             </div>
 
-            <div class="visual-controls" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
-                <input type="text" id="agentUrlInput" value="https://example.com" placeholder="Enter URL (e.g., https://example.com)"
-                       style="flex:2; min-width:220px; padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
-                <input type="text" id="agentGoalInput" value="Summarize page safely without exposing PII" placeholder="Agent Goal (e.g., Inspect form & summarize)"
-                       style="flex:2; min-width:220px; padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
-                <button class="btn-primary" id="runAgentBtn" onclick="runBrowserAgent()">🚀 Run AI Browser Agent</button>
+            <div class="visual-controls" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                <input type="text" id="agentUrlInput" class="light-input" value="https://example.com" placeholder="Enter URL (e.g., https://example.com)"
+                       style="flex:2; min-width:210px; padding:10px 12px;">
+                <input type="text" id="agentGoalInput" class="light-input" value="Summarize safely without exposing PII" placeholder="Agent Goal (e.g., Summarize key points safely)"
+                       style="flex:2; min-width:210px; padding:10px 12px;">
+                <button class="btn-primary" id="runAgentBtn" onclick="runBrowserAgent()">🚀 Run URL Agent</button>
+            </div>
+
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
+                <label class="btn-secondary file-label" style="cursor:pointer;">
+                    📄 Upload Any Document (PDF, Word, Excel, CSV, TXT)
+                    <input type="file" id="agentDocPicker" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.json,.log,.xml,.html" hidden onchange="handleAgentDocSelect(event)">
+                </label>
+                <span id="agentDocNameBadge" class="doc-pill" style="display:none;"></span>
+                <button class="btn-primary" id="runDocAgentBtn" onclick="runDocumentAgent()" style="display:none;">
+                    ✨ Summarize Document Safely
+                </button>
             </div>
 
             <p class="result-note" id="agentStatusMsg"></p>
 
             <div class="compare-grid" id="agentOutputGrid" style="display:none; margin-top:12px;">
                 <div class="preview-box">
-                    <span class="tag-badge safe">SANITIZED BROWSER VIEW (PLAYWRIGHT CAPTURE)</span>
+                    <span class="tag-badge safe">SANITIZED VISUAL VIEW (PII &amp; FACES MASKED)</span>
                     <div class="img-frame" id="agentSafeFrame"></div>
                 </div>
                 <div class="preview-box" style="display:flex; flex-direction:column; gap:10px;">
-                    <span class="tag-badge safe">SAFE AI DECISION &amp; SANITIZED CONTEXT</span>
+                    <span class="tag-badge safe">SAFE AI DECISION &amp; SUMMARY</span>
                     <div class="result-box" style="display:block; margin:0;">
-                        <small>AI Agent Decision (Zero Raw PII Exposed):</small>
-                        <div id="agentDecisionText" class="masked-output" style="margin-top:6px;"></div>
+                        <small>AI Agent Output (Zero Raw PII Exposed):</small>
+                        <div id="agentDecisionText" class="masked-output" style="margin-top:6px; white-space:pre-line;"></div>
                     </div>
                     <div class="result-box" style="display:block; margin:0;">
-                        <small>Sanitized Page Text Sent to AI:</small>
+                        <small>Sanitized Context Sent to AI:</small>
                         <div id="agentSanitizedText" class="masked-output" style="margin-top:6px; max-height:170px; overflow-y:auto;"></div>
                     </div>
                 </div>
@@ -134,36 +184,36 @@
             </div>
 
             <div class="visual-controls" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-bottom:12px;">
-                <input type="text" id="formUrlInput" value="https://httpbin.org/forms/post" placeholder="Form Page URL"
-                       style="padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
-                <input type="text" id="formGoalInput" placeholder="Task Instruction (e.g., Select Large pizza with Mushroom)"
-                       style="padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
-                <input type="text" id="vaultNameInput" placeholder="Local Vault: Your Full Name"
-                       style="padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
-                <input type="text" id="vaultEmailInput" placeholder="Local Vault: Your Email"
-                       style="padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
-                <input type="text" id="vaultPhoneInput" placeholder="Local Vault: Your Phone"
-                       style="padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
-                <input type="text" id="vaultNoteInput" placeholder="Local Vault: Default Note / Query"
-                       style="padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc;">
+                <input type="text" id="formUrlInput" class="light-input" value="https://httpbin.org/forms/post" placeholder="Form Page URL"
+                       style="padding:10px 12px;">
+                <input type="text" id="formGoalInput" class="light-input" placeholder="Task Instruction (e.g., Select Large pizza with Mushroom)"
+                       style="padding:10px 12px;">
+                <input type="text" id="vaultNameInput" class="light-input" placeholder="Local Vault: Your Full Name"
+                       style="padding:10px 12px;">
+                <input type="text" id="vaultEmailInput" class="light-input" placeholder="Local Vault: Your Email"
+                       style="padding:10px 12px;">
+                <input type="text" id="vaultPhoneInput" class="light-input" placeholder="Local Vault: Your Phone"
+                       style="padding:10px 12px;">
+                <input type="text" id="vaultNoteInput" class="light-input" placeholder="Local Vault: Default Note / Query"
+                       style="padding:10px 12px;">
             </div>
 
             <div style="margin-bottom:12px;">
-                <label style="display:block; font-size:0.85rem; margin-bottom:4px; opacity:0.85;">
+                <label style="display:block; font-size:0.85rem; margin-bottom:4px; color:#334155; font-weight:600;">
                     🔐 Custom Local Vault Fields (<code>key=value</code> per line — saved only in your browser's local storage, never sent to AI):
                 </label>
-                <textarea id="extraVaultInput" rows="2" placeholder="city=Indore&#10;pincode=452001&#10;college=SAGE University"
-                          style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-family:monospace;"></textarea>
+               <textarea id="extraVaultInput" class="light-input" rows="2" placeholder="city=Indore&#10;pincode=452001&#10;college=xyz"
+          style="width:100%; padding:10px 12px; font-family:monospace;"></textarea>
             </div>
 
             <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
-                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.9rem;">
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.9rem; color:#1e293b;">
                     <input type="checkbox" id="autoSubmitCheck">
                     <span>Auto-Click Submit Button after filling</span>
                 </label>
                 <button class="btn-primary" id="runFormAgentBtn" onclick="runFormFillAgent()">⚡ Auto-Fill Form Safely</button>
-                <button type="button" onclick="saveLocalVault()" style="padding:10px 14px; border-radius:8px; border:1px solid #38bdf8; background:transparent; color:#38bdf8; cursor:pointer; font-weight:600;">💾 Save Vault Locally</button>
-                <button type="button" onclick="clearLocalVault()" style="padding:10px 14px; border-radius:8px; border:1px solid #f43f5e; background:transparent; color:#f43f5e; cursor:pointer; font-weight:600;">🧹 Clear Vault</button>
+                <button type="button" onclick="saveLocalVault()" style="padding:10px 14px; border-radius:8px; border:1px solid #0284c7; background:#f1f5f9; color:#0284c7; cursor:pointer; font-weight:600;">💾 Save Vault Locally</button>
+                <button type="button" onclick="clearLocalVault()" style="padding:10px 14px; border-radius:8px; border:1px solid #e11d48; background:#fff1f2; color:#e11d48; cursor:pointer; font-weight:600;">🧹 Clear Vault</button>
             </div>
 
             <p class="result-note" id="formAgentStatusMsg"></p>
@@ -182,25 +232,25 @@
             </div>
         </section>
 
-        <!-- Visual / Screenshot Scanner Section -->
+        <!-- Visual & All-Document Scanner Section -->
         <section class="card full-card" id="visual-scanner">
             <div class="card-header">
                 <div>
-                    <h3>🖼️ On-Device Screenshot Scanner (OpenCV Face + OCR Blur)</h3>
-                    <p>Upload any screenshot or photo — faces and sensitive text are blurred locally via <code>/scan-image-upload</code>.</p>
+                    <h3>🖼️ On-Device Visual &amp; All-Document Scanner (OpenCV Face + OCR + Doc PII Masking)</h3>
+                    <p>Upload any image (PNG, JPG, WEBP) or document (PDF, Word, Excel, CSV, TXT, JSON, MD) — faces and sensitive PII are masked locally via <code>/scan-image-upload</code>.</p>
                 </div>
             </div>
 
             <div class="visual-controls">
                 <label class="btn-primary file-label">
-                    📂 Upload Screenshot / Photo
-                    <input type="file" id="localImagePicker" accept="image/*" hidden onchange="handleImageUpload(event)">
+                    📂 Upload Image or Any Document
+                    <input type="file" id="localImagePicker" accept="image/*,.pdf,.docx,.xlsx,.csv,.txt,.md,.json,.log,.xml,.html" hidden onchange="handleImageUpload(event)">
                 </label>
                 <button class="btn-secondary" id="rescanBtn" onclick="scanUploadedImage()" disabled>
                     🔄 Re-Scan with Current Rules
                 </button>
                 <a id="downloadSafeBtn" class="btn-secondary" style="display:none; text-decoration:none;" download="sanitized_safe_view.png">
-                    ⬇️ Download Safe Image
+                    ⬇️ Download Safe File
                 </a>
             </div>
 
@@ -208,7 +258,7 @@
                 <div class="preview-box">
                     <span class="tag-badge unsafe">RAW VIEW (STAYS ON DEVICE)</span>
                     <div class="img-frame" id="rawFrame">
-                        <p class="placeholder-text">Upload an image to preview the original screen</p>
+                        <p class="placeholder-text">Upload an image or any document to preview the original view</p>
                     </div>
                 </div>
                 <div class="preview-box">
@@ -235,7 +285,7 @@
                     <button class="btn-secondary" onclick="scanPage()">Scan Sample Page</button>
                 </div>
 
-                <textarea id="userText" rows="4" placeholder="Paste any text with email, phone, PAN, or card details..."></textarea>
+                <textarea id="userText" class="light-input" rows="4" placeholder="Paste any text with email, phone, PAN, or card details..."></textarea>
                 <button class="btn-primary full-btn" onclick="scanCustomText()">Scan &amp; Mask My Text</button>
 
                 <div class="result-box" id="customResultBox" style="display:none;">
@@ -247,7 +297,7 @@
             <!-- Active Privacy Rules -->
             <div class="card" id="protection">
                 <h3>🔒 Active On-Device Privacy Rules</h3>
-                <p>Toggle rules ON/OFF — both Text and Screenshot scanners obey these settings live.</p>
+                <p>Toggle rules ON/OFF — Text, Image, and Document scanners obey these settings live.</p>
 
                 <ul class="rules-list">
                     <li>
@@ -297,7 +347,7 @@
                 <button class="btn-secondary btn-sm" onclick="clearLogs()">Clear Log</button>
             </div>
             <ul class="activity-list" id="activityList">
-                <li class="empty-log">No scans yet. Start protection, run the browser agent, or scan text above.</li>
+                <li class="empty-log">No scans yet. Start protection, run the browser/document agent, or scan text above.</li>
             </ul>
         </section>
 
@@ -311,14 +361,13 @@ let isProtected = false;
 let totalScans = 0;
 let totalMasked = 0;
 let selectedImageFile = null;
+let selectedAgentDocFile = null;
 
-// Sidebar active link switcher
 function setActiveNav(el) {
     document.querySelectorAll(".nav-link").forEach(link => link.classList.remove("active"));
     el.classList.add("active");
 }
 
-// Local Vault Persistence (browser localStorage only — never sent to cloud)
 function saveLocalVault(silent = false) {
     const vaultData = {
         name: document.getElementById("vaultNameInput").value,
@@ -357,7 +406,6 @@ function clearLocalVault() {
 
 window.addEventListener("DOMContentLoaded", loadLocalVault);
 
-// Helper: Read current state of all 5 privacy toggles
 function getActiveRules() {
     return {
         mask_email: document.getElementById("ruleEmail").checked,
@@ -372,7 +420,6 @@ function logRuleChange(ruleName, enabled) {
     addLog(`Rule updated — ${ruleName}: ${enabled ? "ON" : "OFF"}`, enabled ? "safe" : "warn");
 }
 
-// 1. Check FastAPI backend health on page load
 async function checkBackend() {
     const dot = document.getElementById("serverDot");
     const txt = document.getElementById("serverStatus");
@@ -391,7 +438,6 @@ async function checkBackend() {
 }
 checkBackend();
 
-// 2. Toggle Protection Mode
 function toggleProtection() {
     isProtected = !isProtected;
     const pill = document.getElementById("statusPill");
@@ -416,7 +462,6 @@ function toggleProtection() {
     }
 }
 
-// 3. Highlight masked tokens nicely
 function formatMaskedHTML(text) {
     const tokens = ["[EMAIL]", "[PHONE]", "[AADHAAR]", "[PAN]", "[CARD NUMBER]", "[PASSWORD]"];
     let count = 0;
@@ -433,7 +478,6 @@ function formatMaskedHTML(text) {
     return { html: safeHtml, count };
 }
 
-// 4. Shared Text Scan Function (obeys active toggles)
 async function runTextScan(text, sourceLabel) {
     const rules = getActiveRules();
     try {
@@ -479,7 +523,7 @@ function scanCustomText() {
     runTextScan(text, "Custom Text Scan");
 }
 
-// 5. Autonomous AI Browser Agent (Playwright + Safe AI Decision)
+// 5A. Autonomous AI Browser Agent (URL Mode)
 async function runBrowserAgent() {
     const urlInput = document.getElementById("agentUrlInput").value.trim();
     const goalInput = document.getElementById("agentGoalInput").value.trim() || "Summarize page safely without exposing PII";
@@ -522,15 +566,79 @@ async function runBrowserAgent() {
 
         statusMsg.innerText = `✅ Page Loaded: "${data.title}" | Masked ${data.redacted_count} PII item(s) before AI reasoning.`;
         addLog(`AI Browser Agent visited "${data.title}" — masked ${data.redacted_count} item(s).`, "safe");
-    } catch (err) {
+    } catch {
         statusMsg.innerText = "❌ Browser Agent failed. Check karo FastAPI server restart hua hai ya nahi.";
     } finally {
         runBtn.disabled = false;
-        runBtn.innerText = "🚀 Run AI Browser Agent";
+        runBtn.innerText = "🚀 Run URL Agent";
     }
 }
 
-// 6. Safe Form-Filling Agent (Local Vault + Goal-Driven Choices)
+// 5B. All-Document Upload & Safe Summarization Mode
+function handleAgentDocSelect(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    selectedAgentDocFile = file;
+
+    const badge = document.getElementById("agentDocNameBadge");
+    badge.innerText = `📎 ${file.name}`;
+    badge.style.display = "inline-flex";
+    document.getElementById("runDocAgentBtn").style.display = "inline-flex";
+}
+
+async function runDocumentAgent() {
+    if (!selectedAgentDocFile) {
+        alert("Pehle koi document select karo!");
+        return;
+    }
+
+    const goalInput = document.getElementById("agentGoalInput").value.trim() || "Summarize document safely without exposing PII";
+    const statusMsg = document.getElementById("agentStatusMsg");
+    const docBtn = document.getElementById("runDocAgentBtn");
+    const outputGrid = document.getElementById("agentOutputGrid");
+
+    docBtn.disabled = true;
+    docBtn.innerText = "⏳ Summarizing...";
+    statusMsg.innerText = "⏳ Sanitizing document locally & generating safe AI summary...";
+
+    const formData = new FormData();
+    formData.append("file", selectedAgentDocFile);
+    formData.append("goal", goalInput);
+
+    try {
+        const res = await fetch(`${API_BASE}/run-document-agent`, {
+            method: "POST",
+            body: formData
+        });
+        const data = await res.json();
+
+        if (!res.ok || data.detail) {
+            statusMsg.innerText = `❌ Document Agent error: ${data.detail || "Could not process document."}`;
+            return;
+        }
+
+        const { html } = formatMaskedHTML(data.sanitized_text || "");
+        outputGrid.style.display = "grid";
+        document.getElementById("agentSafeFrame").innerHTML = `<img src="${data.masked_screenshot}" alt="Sanitized Document Preview">`;
+        document.getElementById("agentDecisionText").innerText = data.ai_decision;
+        document.getElementById("agentSanitizedText").innerHTML = html || "(No readable text found)";
+
+        totalScans++;
+        totalMasked += (data.redacted_count || 0);
+        document.getElementById("scanCount").innerText = totalScans;
+        document.getElementById("maskedCount").innerText = totalMasked;
+
+        statusMsg.innerText = `✅ Document Summarized: "${data.title}" | Protected ${data.redacted_count} PII item(s) locally.`;
+        addLog(`Document Agent summarized "${data.title}" — masked ${data.redacted_count} item(s).`, "safe");
+    } catch {
+        statusMsg.innerText = "❌ Document summarization failed. Check karo FastAPI server chal raha hai.";
+    } finally {
+        docBtn.disabled = false;
+        docBtn.innerText = "✨ Summarize Document Safely";
+    }
+}
+
+// 6. Safe Form-Filling Agent
 async function runFormFillAgent() {
     const url = document.getElementById("formUrlInput").value.trim();
     const statusMsg = document.getElementById("formAgentStatusMsg");
@@ -542,7 +650,6 @@ async function runFormFillAgent() {
         return;
     }
 
-    // Automatically persist current user's vault in browser localStorage
     saveLocalVault(true);
 
     btn.disabled = true;
@@ -590,7 +697,7 @@ async function runFormFillAgent() {
     }
 }
 
-// 7. Direct Image Upload + Live Side-by-Side OpenCV/OCR Blur
+// 7. Image & Any-Document Upload + Live Side-by-Side OpenCV/OCR/Doc Masking
 function handleImageUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -598,15 +705,21 @@ function handleImageUpload(event) {
     selectedImageFile = file;
     document.getElementById("rescanBtn").disabled = false;
 
-    const rawUrl = URL.createObjectURL(file);
-    document.getElementById("rawFrame").innerHTML = `<img src="${rawUrl}" alt="Raw Screenshot">`;
+    const isImage = file.type.startsWith("image/");
+    if (!isImage) {
+        document.getElementById("rawFrame").innerHTML =
+            `<p class="placeholder-text">📄 Document Loaded: <strong>${file.name}</strong><br>Scanning &amp; masking locally...</p>`;
+    } else {
+        const rawUrl = URL.createObjectURL(file);
+        document.getElementById("rawFrame").innerHTML = `<img src="${rawUrl}" alt="Raw Screenshot">`;
+    }
 
     scanUploadedImage();
 }
 
 async function scanUploadedImage() {
     if (!selectedImageFile) {
-        alert("Pehle koi screenshot ya image upload karo!");
+        alert("Pehle koi image ya document upload karo!");
         return;
     }
 
@@ -614,7 +727,7 @@ async function scanUploadedImage() {
     const safeFrame = document.getElementById("safeFrame");
     const downloadBtn = document.getElementById("downloadSafeBtn");
 
-    msg.innerText = "⏳ Running on-device OpenCV Face Blur & OCR PII Detection...";
+    msg.innerText = "⏳ Running on-device OpenCV Face Blur & Document/OCR PII Detection...";
     safeFrame.innerHTML = `<p class="placeholder-text">Processing locally on your device...</p>`;
     downloadBtn.style.display = "none";
 
@@ -636,12 +749,17 @@ async function scanUploadedImage() {
 
         if (data.error) {
             msg.innerText = `❌ ${data.error}`;
-            safeFrame.innerHTML = `<p class="placeholder-text">Could not process image.</p>`;
+            safeFrame.innerHTML = `<p class="placeholder-text">Could not process file.</p>`;
             return;
+        }
+
+        if (data.raw_preview) {
+            document.getElementById("rawFrame").innerHTML = `<img src="${data.raw_preview}" alt="Raw Document View">`;
         }
 
         safeFrame.innerHTML = `<img src="${data.masked_image}" alt="Sanitized Safe View">`;
         downloadBtn.href = data.masked_image;
+        downloadBtn.download = selectedImageFile.name.replace(/\.[^.]+$/, "") + "_safe.png";
         downloadBtn.style.display = "inline-flex";
 
         const detectedTotal = (data.faces_blurred || 0) + (data.text_masked || 0);
@@ -650,18 +768,17 @@ async function scanUploadedImage() {
         document.getElementById("scanCount").innerText = totalScans;
         document.getElementById("maskedCount").innerText = totalMasked;
 
-        msg.innerText = `✅ ${data.message} Faces blurred: ${data.faces_blurred} | Text PII blurred: ${data.text_masked}`;
+        msg.innerText = `✅ ${data.message} Faces blurred: ${data.faces_blurred} | Text PII masked: ${data.text_masked}`;
         addLog(
-            `Visual Scan (${selectedImageFile.name}): ${data.faces_blurred} face(s) & ${data.text_masked} text item(s) blurred locally.`,
+            `Visual/Doc Scan (${selectedImageFile.name}): ${data.faces_blurred} face(s) & ${data.text_masked} text item(s) masked locally.`,
             "safe"
         );
     } catch {
-        msg.innerText = "❌ Image scan failed. Check karo backend server chal raha hai.";
-        safeFrame.innerHTML = `<p class="placeholder-text">Backend error while processing image.</p>`;
+        msg.innerText = "❌ Scan failed. Check karo backend server chal raha hai.";
+        safeFrame.innerHTML = `<p class="placeholder-text">Backend error while processing file.</p>`;
     }
 }
 
-// 8. Activity Log Helper
 function addLog(message, type) {
     const list = document.getElementById("activityList");
     const empty = list.querySelector(".empty-log");
