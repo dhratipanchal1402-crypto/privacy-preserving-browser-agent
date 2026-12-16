@@ -1,4 +1,5 @@
 const API_BASE = "http://127.0.0.1:8000";
+const API_KEY = "privacy-shield-local-2026";
 
 const shieldToggle = document.getElementById("shieldToggle");
 const shieldState = document.getElementById("shieldState");
@@ -53,7 +54,10 @@ scanBtn.addEventListener("click", async () => {
 
         const res = await fetch(`${API_BASE}/scan`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+                "Content-Type": "application/json",
+                "X-API-Key": API_KEY
+            },
             body: JSON.stringify({
                 text: pageText.slice(0, 8000),
                 mask_email: true,

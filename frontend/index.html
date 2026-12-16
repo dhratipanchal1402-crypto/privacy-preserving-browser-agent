@@ -39,7 +39,6 @@
             min-height: 100vh;
         }
 
-        /* Clean Minimal Sidebar */
         .sidebar {
             width: 250px;
             background: var(--surface);
@@ -143,7 +142,6 @@
             text-align: center;
         }
 
-        /* Main Area */
         .main-content {
             flex: 1;
             padding: 28px 36px;
@@ -151,7 +149,6 @@
             margin: 0 auto;
         }
 
-        /* Hero Header */
         .top-header {
             background: var(--surface);
             border: 1px solid var(--border);
@@ -201,7 +198,6 @@
             color: #1d4ed8;
         }
 
-        /* Simple Stat Overview */
         .stats-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -232,7 +228,6 @@
 
         .text-blue { color: #2563eb !important; }
 
-        /* Feature Cards */
         .card {
             background: var(--surface);
             border: 1px solid var(--border);
@@ -262,7 +257,6 @@
             color: var(--muted);
         }
 
-        /* Soft Light-Gray Inputs */
         input[type="text"],
         textarea {
             background: var(--input-bg);
@@ -287,7 +281,6 @@
             box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
         }
 
-        /* Blue Gradient Buttons */
         .btn-primary,
         .btn-secondary {
             display: inline-flex;
@@ -364,7 +357,6 @@
             font-weight: 600;
         }
 
-        /* Side-by-Side Comparison Frames */
         .compare-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -463,7 +455,6 @@
             color: var(--primary);
         }
 
-        /* Two-Column Bottom Section */
         .cards-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
@@ -490,7 +481,6 @@
             font-size: 13.5px;
         }
 
-        /* Toggle Switches */
         .rules-list {
             list-style: none;
             margin-top: 12px;
@@ -544,7 +534,6 @@
 
         .switch input:checked + .slider::before { transform: translateX(20px); }
 
-        /* Activity Log */
         .activity-list {
             list-style: none;
             max-height: 220px;
@@ -582,7 +571,6 @@
 
 <div class="app">
 
-    <!-- Sidebar -->
     <aside class="sidebar">
         <div class="brand">
             <span class="brand-icon">🛡️</span>
@@ -610,10 +598,8 @@
         <p class="sidebar-footer">100% Private • Runs on Your Device</p>
     </aside>
 
-    <!-- Main Content -->
     <main class="main-content" id="dashboard">
 
-        <!-- Hero Header -->
         <header class="top-header">
             <div>
                 <h1>Protect Your Personal Information</h1>
@@ -625,7 +611,6 @@
             </div>
         </header>
 
-        <!-- Clean Stats Overview -->
         <section class="stats-grid">
             <div class="stat-card">
                 <span class="stat-label">Shield Status</span>
@@ -645,7 +630,6 @@
             </div>
         </section>
 
-        <!-- Tool 1: Hide Personal Info in Photos & Documents -->
         <section class="card" id="visual-scanner">
             <div class="card-header">
                 <div>
@@ -684,7 +668,6 @@
             <p class="result-note" id="imageResultMsg"></p>
         </section>
 
-        <!-- Tool 2: Safe Website & Document Summary -->
         <section class="card" id="browser-agent">
             <div class="card-header">
                 <div>
@@ -733,7 +716,6 @@
             </div>
         </section>
 
-        <!-- Tool 3: Auto-Fill Forms Privately -->
         <section class="card" id="form-agent">
             <div class="card-header">
                 <div>
@@ -785,10 +767,8 @@
             </div>
         </section>
 
-        <!-- Tool 4: Hide Info in Text & Privacy Settings -->
         <section class="cards-grid">
 
-            <!-- Hide Info in Text -->
             <div class="card" id="text-scanner">
                 <h3>🔍 Hide Personal Info in Text</h3>
                 <p>Paste any message or paragraph to automatically hide emails, phone numbers, and IDs.</p>
@@ -808,7 +788,6 @@
                 </div>
             </div>
 
-            <!-- Simple Privacy Settings -->
             <div class="card" id="protection">
                 <h3>⚙️ What Should Be Hidden?</h3>
                 <p>Turn items ON or OFF based on what you want to protect.</p>
@@ -854,7 +833,6 @@
 
         </section>
 
-        <!-- Recent Activity -->
         <section class="card" id="activity">
             <div class="card-header">
                 <div>
@@ -873,6 +851,12 @@
 
 <script>
 const API_BASE = window.location.port === "63342" ? "http://127.0.0.1:8000" : "";
+const API_KEY = "privacy-shield-local-2026";
+const authHeaders = (json = true) =>
+    json
+        ? { "Content-Type": "application/json", "X-API-Key": API_KEY }
+        : { "X-API-Key": API_KEY };
+
 const VAULT_STORAGE_KEY = "privacy_ai_local_vault_v1";
 let isProtected = false;
 let totalScans = 0;
@@ -999,7 +983,7 @@ async function runTextScan(text, sourceLabel) {
     try {
         const res = await fetch(`${API_BASE}/scan`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: authHeaders(true),
             body: JSON.stringify({
                 text: text,
                 mask_email: rules.mask_email,
@@ -1057,7 +1041,7 @@ async function runBrowserAgent() {
     try {
         const res = await fetch(`${API_BASE}/run-browser-agent`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: authHeaders(true),
             body: JSON.stringify({ url: urlInput, goal: goalInput })
         });
         const data = await res.json();
@@ -1121,6 +1105,7 @@ async function runDocumentAgent() {
     try {
         const res = await fetch(`${API_BASE}/run-document-agent`, {
             method: "POST",
+            headers: authHeaders(false),
             body: formData
         });
         const data = await res.json();
@@ -1162,6 +1147,13 @@ async function runFormFillAgent() {
         return;
     }
 
+    const autoSubmit = document.getElementById("autoSubmitCheck").checked;
+    if (autoSubmit) {
+        if (!confirm("⚠️ Human-in-the-Loop Approval: Are you sure you want to submit this form automatically?")) {
+            return;
+        }
+    }
+
     saveLocalVault(true);
 
     btn.disabled = true;
@@ -1171,7 +1163,7 @@ async function runFormFillAgent() {
     try {
         const res = await fetch(`${API_BASE}/fill-form-agent`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: authHeaders(true),
             body: JSON.stringify({
                 url: url,
                 goal: document.getElementById("formGoalInput").value,
@@ -1180,7 +1172,7 @@ async function runFormFillAgent() {
                 user_phone: document.getElementById("vaultPhoneInput").value,
                 user_note: document.getElementById("vaultNoteInput").value,
                 extra_vault: document.getElementById("extraVaultInput").value,
-                auto_submit: document.getElementById("autoSubmitCheck").checked
+                auto_submit: autoSubmit
             })
         });
         const data = await res.json();
@@ -1254,6 +1246,7 @@ async function scanUploadedImage() {
     try {
         const res = await fetch(`${API_BASE}/scan-image-upload`, {
             method: "POST",
+            headers: authHeaders(false),
             body: formData
         });
         const data = await res.json();

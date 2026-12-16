@@ -1,11 +1,15 @@
-from fastapi import FastAPI, UploadFile, File, Form
+from fastapi import FastAPI, UploadFile, File, Form, Header, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+import os
 import re
 import io
 import csv
 import base64
+import ipaddress
+import socket
+from urllib.parse import urlparse
 import numpy as np
 import cv2
 import pytesseract
@@ -36,7 +40,10 @@ try:
 except ImportError:
     openpyxl = None
 
-pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+if os.name == "nt":
+    pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+
+API_SECRET_KEY = os.getenv("PRIVACY_AI_API_KEY", "privacy-shield-local-2026")
 
 app = FastAPI(title="Privacy-First AI Browser Agent")
 
@@ -46,6 +53,31 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+def verify_api_key(x_api_key: str = Header(default="")):
+    if x_api_key != API_SECRET_KEY:
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid or missing X-API-Key")
+
+
+def validate_safe_url(raw_url: str) -> str:
+    url = (raw_url or "").strip()
+    if not url.startswith(("http://", "https://")):
+        url = "https://" + url
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("Only http and https URLs are allowed.")
+    host = parsed.hostname.lower()
+    if host in ("localhost", "0.0.0.0") or host.endswith(".local"):
+        raise ValueError("Security Block: Localhost/internal hostnames are blocked.")
+    try:
+        ip = ipaddress.ip_address(socket.gethostbyname(host))
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            raise ValueError("Security Block: Private or internal IP addresses are blocked.")
+    except socket.gaierror:
+        raise ValueError("Domain could not be resolved.")
+    return url
+
 
 # OpenCV built-in Face Detector (On-Device)
 face_cascade = cv2.CascadeClassifier(
@@ -70,7 +102,6 @@ PHONE_FULLMATCH = (
 )
 SECRET_LABELS = r"(?:password|passwd|pwd|passcode|pass|pin|otp|secret|api[_-]?key|token)"
 
-# Date of Birth & Social/Profile Link Patterns
 DOB_PATTERN = (
     r"\b(?:"
     r"\d{1,2}[\/\-\.]\d{1,2}[\/\-\.](?:19|20)\d{2}"
@@ -81,7 +112,6 @@ DOB_PATTERN = (
 )
 SOCIAL_LINK_PATTERN = r"(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in\/[^\s,;]+|github\.com\/[^\s,;]+)"
 
-# Labels on Resume & Indian Govt IDs
 SENSITIVE_LINE_LABELS = re.compile(
     r"\b("
     r"date\s*of\s*birth|d\.?\s*o\.?\s*b\.?|birth\s*date|year\s*of\s*birth|yob|"
@@ -137,7 +167,6 @@ def mask_sensitive_data(
     if mask_email:
         text = re.sub(r"\b[\w.-]+@[\w.-]+\.\w+\b", "[EMAIL]", text)
 
-    # Mask LinkedIn & GitHub URLs / handles
     text = re.sub(SOCIAL_LINK_PATTERN, "[PROFILE LINK]", text, flags=re.IGNORECASE)
     text = re.sub(
         r"\b(linkedin|github)\s*[:=\-]\s*([^\s,;\n]+)",
@@ -146,7 +175,6 @@ def mask_sensitive_data(
         flags=re.IGNORECASE,
     )
 
-    # Mask Date of Birth (DOB)
     text = re.sub(DOB_PATTERN, "[DOB]", text, flags=re.IGNORECASE)
     text = re.sub(
         r"\b(date\s*of\s*birth|d\.?\s*o\.?\s*b\.?|birth\s*date)\s*[:=\-]\s*([^\n,;]+)",
@@ -155,7 +183,6 @@ def mask_sensitive_data(
         flags=re.IGNORECASE,
     )
 
-    # Mask passwords, OTPs, PINs, API keys, and tokens
     text = re.sub(
         r"\b(password|passwd|pwd|passcode|pass|pin|otp|secret|api[_ -]?key|token)\s*[:=\-]\s*([^\s,;\n]+)",
         r"\1: [PASSWORD]",
@@ -176,16 +203,11 @@ def mask_sensitive_data(
         text = re.sub(PHONE_PATTERN, "[PHONE]", text)
 
     if mask_id:
-        # 16-digit VID & 12-digit Govt ID (with or without spaces/dashes)
         text = re.sub(r"(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)", "[GOVT ID]", text)
         text = re.sub(r"(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)", "[AADHAAR]", text)
-        # Indian PAN Card
         text = re.sub(r"\b[A-Z]{5}\s?\d{4}\s?[A-Z]\b", "[PAN]", text, flags=re.IGNORECASE)
-        # Voter ID (EPIC - 3 letters + 7 digits)
         text = re.sub(r"\b[A-Z]{3}\d{7}\b", "[VOTER ID]", text, flags=re.IGNORECASE)
-        # Indian Passport (1 letter + 7 digits)
         text = re.sub(r"\b[A-PR-WYa-pr-wy][1-9]\d{6}\b", "[PASSPORT]", text)
-        # Driving License (State code + 2 digits + 4 digits year + 7 digits)
         text = re.sub(r"\b[A-Z]{2}[ -]?\d{2}[ -]?(?:19|20)\d{2}\d{7}\b", "[DRIVING LICENSE]", text, flags=re.IGNORECASE)
 
     return text
@@ -271,8 +293,8 @@ def _extract_any_document_text(file_bytes: bytes, filename: str) -> str:
 
 def _render_text_card_image(title: str, body_text: str, is_safe: bool = False) -> Image.Image:
     width, height = 960, 560
-    bg_color = (248, 250, 252) if not is_safe else (236, 253, 245)
-    border_color = (244, 63, 94) if not is_safe else (16, 185, 129)
+    bg_color = (248, 250, 252) if not is_safe else (239, 246, 255)
+    border_color = (244, 63, 94) if not is_safe else (37, 99, 235)
 
     img = Image.new("RGB", (width, height), bg_color)
     draw = ImageDraw.Draw(img)
@@ -318,11 +340,9 @@ def _unrotate_cv(img: np.ndarray, angle: int) -> np.ndarray:
 
 
 def _score_orientation(bgr_small: np.ndarray, use_ocr: bool = True) -> float:
-    """Scores how upright an image orientation is using OCR confidence + upright face detection."""
     gray = cv2.cvtColor(bgr_small, cv2.COLOR_BGR2GRAY)
     score = 0.0
 
-    # Upright frontal face bonus (helps upside-down / sideways ID cards & selfies)
     h, w = gray.shape[:2]
     min_f = max(30, int(min(h, w) * 0.06))
     faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=6, minSize=(min_f, min_f))
@@ -332,7 +352,6 @@ def _score_orientation(bgr_small: np.ndarray, use_ocr: bool = True) -> float:
     if not use_ocr:
         return score
 
-    # Auto-invert dark-mode / negative images before OCR scoring
     ocr_gray = cv2.bitwise_not(gray) if float(np.mean(gray)) < 115.0 else gray
     try:
         data = pytesseract.image_to_data(
@@ -355,11 +374,6 @@ def _score_orientation(bgr_small: np.ndarray, use_ocr: bool = True) -> float:
 
 
 def _detect_best_orientation(img_cv: np.ndarray):
-    """
-    Detects whether image needs 0/90/180/270 clockwise rotation and/or horizontal mirror flip
-    to become upright for OCR and face detection.
-    Returns: (best_angle, is_flipped)
-    """
     h, w = img_cv.shape[:2]
     max_side = max(h, w)
     if max_side > 900:
@@ -368,7 +382,6 @@ def _detect_best_orientation(img_cv: np.ndarray):
     else:
         small = img_cv
 
-    # Fast path: Try Tesseract OSD first (works great on text-heavy pages & rotated docs)
     ocr_available = True
     try:
         gray_s = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
@@ -387,7 +400,6 @@ def _detect_best_orientation(img_cv: np.ndarray):
     except Exception:
         pass
 
-    # Robust path: Score all 4 cardinal angles (0, 90, 180, 270)
     best_angle = 0
     best_flipped = False
     best_score = -1.0
@@ -395,7 +407,6 @@ def _detect_best_orientation(img_cv: np.ndarray):
     for angle in (0, 90, 180, 270):
         cand = _rotate_cv(small, angle)
         sc = _score_orientation(cand, use_ocr=ocr_available)
-        # Tiny preference for 0 deg on near-ties so normal photos don't needlessly rotate
         if angle == 0:
             sc += 25.0
         if sc > best_score:
@@ -403,7 +414,6 @@ def _detect_best_orientation(img_cv: np.ndarray):
             best_angle = angle
             best_flipped = False
 
-    # Mirror-flip fallback: If image was horizontally inverted (webcam/selfie mirror), check flipped angles
     if ocr_available and best_score < 220.0:
         flipped_small = cv2.flip(small, 1)
         for angle in (0, 90, 180, 270):
@@ -433,7 +443,6 @@ def _blur_box(pil_img: Image.Image, draw: ImageDraw.ImageDraw, x: int, y: int, w
 
 
 def _normalize_ocr_digits(token: str) -> str:
-    """Fixes minor OCR glitches on blurry numeric tokens (O->0, I/l->1, S->5, B->8, Z->2)."""
     cleaned = re.sub(r"[^A-Za-z0-9]", "", token or "")
     if not cleaned:
         return ""
@@ -447,7 +456,6 @@ def _normalize_ocr_digits(token: str) -> str:
 
 
 def _group_tokens_by_visual_row(tokens):
-    """Groups tokens into visual lines using slope-tolerant Y-proximity instead of fragile line_num."""
     if not tokens:
         return []
     sorted_t = sorted(tokens, key=lambda t: (t["yc"], t["x"]))
@@ -469,10 +477,6 @@ def _group_tokens_by_visual_row(tokens):
 
 
 def _chain_tilted_numeric_groups(tokens, mask_id: bool, mask_card: bool):
-    """
-    Chains consecutive numeric tokens left-to-right even on tilted/skewed cards
-    (e.g., 10-25 deg tilted ID cards where 4-4-4 digits shift slightly in Y).
-    """
     boxes = []
     num_tokens = []
     for t in tokens:
@@ -538,11 +542,9 @@ def _sanitize_pil_image(
     mask_card: bool = True,
     blur_faces: bool = True,
 ):
-    # Apply EXIF orientation so phone photos match browser preview
     orig_rgb = ImageOps.exif_transpose(pil_img).convert("RGB")
     orig_cv = cv2.cvtColor(np.array(orig_rgb), cv2.COLOR_RGB2BGR)
 
-    # Detect rotation (0/90/180/270) & mirror inversion so OCR + Face Blur run upright
     best_angle, is_flipped = _detect_best_orientation(orig_cv)
     work_cv = orig_cv.copy()
     if is_flipped:
@@ -562,7 +564,6 @@ def _sanitize_pil_image(
     orient_suffix = f" (auto-corrected: {', '.join(orient_tags)})" if orient_tags else ""
     ocr_note = f"OCR + OpenCV completed locally{orient_suffix}."
 
-    # 1. Run OCR FIRST on the clean unmodified upright image (so face blur never breaks OCR)
     ocr_boxes_to_blur = []
     try:
         gray_orig = cv2.cvtColor(work_cv, cv2.COLOR_BGR2GRAY)
@@ -576,12 +577,10 @@ def _sanitize_pil_image(
             else gray_ocr_base
         )
 
-        # Variant A: CLAHE contrast boost + gentle sharpen (great for blurry / glare photos)
         clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
         enhanced = clahe.apply(gray_up)
         sharp = cv2.addWeighted(enhanced, 1.4, cv2.GaussianBlur(enhanced, (0, 0), 2), -0.4, 0)
 
-        # Variant B: Otsu threshold (great for faded text & watermarks)
         _, thresh = cv2.threshold(
             cv2.GaussianBlur(enhanced, (3, 3), 0), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
         )
@@ -624,19 +623,16 @@ def _sanitize_pil_image(
                     "yc": y + h / 2.0,
                 })
 
-            # Pass A0: Slope-tolerant numeric chaining (handles tilted / angled ID cards)
             if mask_id or mask_card:
                 ocr_boxes_to_blur.extend(_chain_tilted_numeric_groups(tokens, mask_id, mask_card))
 
             rows = _group_tokens_by_visual_row(tokens)
             masked_ids = set()
 
-            # Pass A: Row-level multi-token detection (spaced IDs, DOB, Sensitive Labels)
             for row in rows:
                 row_words = [t["text"] for t in row]
                 row_str = " ".join(row_words)
 
-                # A1. Spaced 12-digit ID or 16-digit VID/Card across 1..5 consecutive tokens
                 if mask_id or mask_card:
                     m = len(row)
                     for start in range(m):
@@ -671,7 +667,6 @@ def _sanitize_pil_image(
                                 masked_ids.update(t["id"] for t in group)
                                 break
 
-                # A2. Multi-word Date of Birth on the same visual row
                 if re.search(DOB_PATTERN, row_str, flags=re.IGNORECASE):
                     for t in row:
                         if t["id"] in masked_ids:
@@ -684,7 +679,6 @@ def _sanitize_pil_image(
                             ocr_boxes_to_blur.append((t["x"], t["y"], t["w"], t["h"]))
                             masked_ids.add(t["id"])
 
-                # A3. Sensitive Labels on Resume / Govt IDs (blurs value after label)
                 match = SENSITIVE_LINE_LABELS.search(row_str)
                 if match:
                     label_end_char = match.end()
@@ -703,7 +697,6 @@ def _sanitize_pil_image(
                         ocr_boxes_to_blur.append((vx1, vy1, vx2 - vx1, vy2 - vy1))
                         masked_ids.update(t["id"] for t in value_toks)
 
-            # Pass B: Word-level detection
             prev_was_secret_label = False
             for t in tokens:
                 if t["id"] in masked_ids:
@@ -755,7 +748,6 @@ def _sanitize_pil_image(
     except Exception:
         ocr_note = f"Face blur done{orient_suffix} (Tesseract OCR exe not found on this PC for text blur)."
 
-    # 2. On-Device Face Detection & Blur on the upright image (strict params avoid text false positives)
     if blur_faces:
         gray_face = cv2.cvtColor(work_cv, cv2.COLOR_BGR2GRAY)
         min_face = max(45, int(min(h_img, w_img) * 0.06))
@@ -769,7 +761,6 @@ def _sanitize_pil_image(
             cv2.rectangle(work_cv, (x, y), (x + w, y + h), (94, 63, 244), 2)
             faces_blurred += 1
 
-    # 3. Apply deduplicated OCR blur boxes on upright image
     work_pil = Image.fromarray(cv2.cvtColor(work_cv, cv2.COLOR_BGR2RGB))
     draw = ImageDraw.Draw(work_pil)
     applied_boxes = []
@@ -791,7 +782,6 @@ def _sanitize_pil_image(
             applied_boxes.append((x, y, w, h))
             text_masked += 1
 
-    # 4. Transform sanitized image back to the original uploaded orientation
     final_cv = cv2.cvtColor(np.array(work_pil), cv2.COLOR_RGB2BGR)
     final_cv = _unrotate_cv(final_cv, best_angle)
     if is_flipped:
@@ -803,10 +793,10 @@ def _sanitize_pil_image(
 
 @app.get("/health")
 def home():
-    return {"message": "Privacy Agent Backend is running!"}
+    return {"message": "Privacy Agent Backend is running!", "auth_required": True}
 
 
-@app.post("/scan")
+@app.post("/scan", dependencies=[Depends(verify_api_key)])
 def scan_text(request: ScanRequest):
     masked_text = mask_sensitive_data(
         request.text,
@@ -821,7 +811,7 @@ def scan_text(request: ScanRequest):
     }
 
 
-@app.post("/scan-image-upload")
+@app.post("/scan-image-upload", dependencies=[Depends(verify_api_key)])
 async def scan_image_upload(
     file: UploadFile = File(...),
     mask_email: bool = Form(True),
@@ -838,7 +828,6 @@ async def scan_image_upload(
     is_pdf = ext == "pdf" or file.content_type == "application/pdf"
     doc_exts = {"docx", "xlsx", "csv", "txt", "md", "json", "log", "xml", "html", "py"}
 
-    # 1. PDF Handling
     if is_pdf:
         try:
             page_images, _ = _pdf_to_images_and_text(contents, max_pages=3)
@@ -884,7 +873,6 @@ async def scan_image_upload(
             "masked_image": f"data:image/png;base64,{safe_b64}",
         }
 
-    # 2. All Other Document Types (DOCX, XLSX, CSV, TXT, JSON, MD, LOG, XML, HTML)
     if ext in doc_exts or (file.content_type and file.content_type.startswith("text/")):
         try:
             raw_doc_text = _extract_any_document_text(contents, filename)
@@ -924,7 +912,6 @@ async def scan_image_upload(
             "masked_image": f"data:image/png;base64,{safe_b64}",
         }
 
-    # 3. Standard Image Files (ID Photos, Screenshots, Rotated / Inverted / Dark-Mode Images)
     try:
         pil_input = Image.open(io.BytesIO(contents))
         pil_input.load()
@@ -949,7 +936,7 @@ async def scan_image_upload(
     }
 
 
-@app.post("/run-document-agent")
+@app.post("/run-document-agent", dependencies=[Depends(verify_api_key)])
 async def run_document_agent(
     file: UploadFile = File(...),
     goal: str = Form("Summarize document safely without exposing PII"),
@@ -1026,7 +1013,7 @@ async def run_document_agent(
         return {"detail": f"{type(e).__name__}: {str(e)}"}
 
 
-@app.post("/safe-ai-action")
+@app.post("/safe-ai-action", dependencies=[Depends(verify_api_key)])
 def safe_ai_action(request: SafeActionRequest):
     safe_payload = mask_sensitive_data(request.sanitized_text.strip())
 
@@ -1108,6 +1095,8 @@ def _build_local_preview_png(title: str, subtitle: str, lines: list[str]) -> byt
 
 
 def _capture_page_sync(target_url: str):
+    target_url = validate_safe_url(target_url)
+
     if sync_playwright is None:
         title = f"Sanitized Page View ({target_url})"
         raw_text = f"Loaded {target_url} locally. No unmasked PII transmitted to external AI."
@@ -1135,12 +1124,10 @@ def _capture_page_sync(target_url: str):
     return page_title, raw_page_text, screenshot_bytes
 
 
-@app.post("/run-browser-agent")
+@app.post("/run-browser-agent", dependencies=[Depends(verify_api_key)])
 def run_browser_agent(request: AutonomousAgentRequest):
     try:
-        target_url = request.url.strip()
-        if not target_url.startswith(("http://", "https://")):
-            target_url = "https://" + target_url
+        target_url = validate_safe_url(request.url)
 
         page_title, raw_page_text, screenshot_bytes = _capture_page_sync(target_url)
 
@@ -1190,6 +1177,8 @@ def _parse_extra_vault(extra_text: str) -> dict:
 
 
 def _fill_form_sync(req: FormFillRequest):
+    req.url = validate_safe_url(req.url)
+
     local_vault = {
         "[USER_NAME]": req.user_name,
         "[USER_EMAIL]": req.user_email,
@@ -1333,13 +1322,10 @@ def _fill_form_sync(req: FormFillRequest):
     return page_title, final_url, filled_fields, submitted, ai_visible_plan, unmapped_fields, screenshot_bytes
 
 
-@app.post("/fill-form-agent")
+@app.post("/fill-form-agent", dependencies=[Depends(verify_api_key)])
 def fill_form_agent(request: FormFillRequest):
     try:
-        target_url = request.url.strip()
-        if not target_url.startswith(("http://", "https://")):
-            target_url = "https://" + target_url
-        request.url = target_url
+        request.url = validate_safe_url(request.url)
 
         (
             page_title,
@@ -1404,7 +1390,7 @@ def fill_form_agent(request: FormFillRequest):
         return {"detail": f"{type(e).__name__}: {str(e)}"}
 
 
-@app.post("/scan-image")
+@app.post("/scan-image", dependencies=[Depends(verify_api_key)])
 def scan_image(request: ImageScanRequest):
     image = Image.open(request.image_path)
     out_pil, _, detected_items, _, _ = _sanitize_pil_image(image, blur_faces=False)
