@@ -3,45 +3,578 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PrivacyAI — Visual Perception Browser Agent</title>
-    <link rel="stylesheet" href="style.css">
+    <title>PrivacyAI — Keep Your Personal Info Safe Online</title>
     <style>
-        /* Soft Light-Gray Input Theme Matching the Light Dashboard */
-        .light-input,
-        .visual-controls input[type="text"],
-        #form-agent textarea,
-        #text-scanner textarea {
-            background: #f1f5f9 !important;
-            border: 1px solid #cbd5e1 !important;
-            color: #0f172a !important;
-            border-radius: 8px;
-            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        :root {
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --input-bg: #f1f5f9;
+            --border: #dbeafe;
+            --input-border: #cbd5e1;
+            --text: #0f172a;
+            --muted: #64748b;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --primary-soft: #eff6ff;
+            --accent: #06b6d4;
+            --danger: #e11d48;
+            --radius: 16px;
         }
-        .light-input::placeholder,
-        .visual-controls input[type="text"]::placeholder,
-        #form-agent textarea::placeholder,
-        #text-scanner textarea::placeholder {
-            color: #64748b !important;
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
         }
-        .light-input:focus,
-        .visual-controls input[type="text"]:focus,
-        #form-agent textarea:focus,
-        #text-scanner textarea:focus {
-            outline: none !important;
-            background: #ffffff !important;
-            border-color: #0284c7 !important;
-            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14) !important;
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
         }
+
+        .app {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Clean Minimal Sidebar */
+        .sidebar {
+            width: 250px;
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            padding: 24px 18px;
+            display: flex;
+            flex-direction: column;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 4px 8px 20px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 20px;
+        }
+
+        .brand-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #2563eb, #06b6d4);
+            color: #fff;
+            display: grid;
+            place-items: center;
+            font-size: 20px;
+            flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+        }
+
+        .brand h2 {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .brand small {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        nav {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex: 1;
+        }
+
+        .nav-link {
+            text-decoration: none;
+            color: #475569;
+            font-size: 14px;
+            font-weight: 500;
+            padding: 11px 14px;
+            border-radius: 10px;
+            transition: all 0.18s ease;
+        }
+
+        .nav-link:hover {
+            background: #f1f5f9;
+            color: var(--text);
+        }
+
+        .nav-link.active {
+            background: var(--primary-soft);
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .server-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 10px;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #94a3b8;
+        }
+
+        .dot.online { background: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2); }
+        .dot.offline { background: #ef4444; }
+
+        .sidebar-footer {
+            font-size: 11.5px;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        /* Main Area */
+        .main-content {
+            flex: 1;
+            padding: 28px 36px;
+            max-width: 1220px;
+            margin: 0 auto;
+        }
+
+        /* Hero Header */
+        .top-header {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 22px;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.05);
+        }
+
+        .top-header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin-bottom: 4px;
+        }
+
+        .top-header p {
+            color: var(--muted);
+            font-size: 14.5px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .status-pill {
+            padding: 7px 14px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .status-pill.inactive {
+            background: #f1f5f9;
+            color: #475569;
+        }
+
+        .status-pill.active {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        /* Simple Stat Overview */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px 20px;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.04);
+        }
+
+        .stat-label {
+            display: block;
+            font-size: 12.5px;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+
+        .stat-card strong {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .text-blue { color: #2563eb !important; }
+
+        /* Feature Cards */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px 26px;
+            margin-bottom: 22px;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.04);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .card h3 {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            color: var(--text);
+        }
+
+        .card p {
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        /* Soft Light-Gray Inputs */
+        input[type="text"],
+        textarea {
+            background: var(--input-bg);
+            border: 1px solid var(--input-border);
+            color: var(--text);
+            border-radius: 10px;
+            font-size: 14px;
+            padding: 11px 14px;
+            transition: all 0.2s ease;
+        }
+
+        input[type="text"]::placeholder,
+        textarea::placeholder {
+            color: #64748b;
+        }
+
+        input[type="text"]:focus,
+        textarea:focus {
+            outline: none;
+            background: #ffffff;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
+
+        /* Blue Gradient Buttons */
+        .btn-primary,
+        .btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 10px 18px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.18s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #2563eb, #06b6d4);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            opacity: 0.93;
+            transform: translateY(-1px);
+        }
+
+        .btn-primary:disabled,
+        .btn-secondary:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #dbeafe;
+        }
+
+        .btn-danger-soft {
+            background: #fff1f2;
+            color: var(--danger);
+            border: 1px solid #fecdd3;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-sm {
+            padding: 7px 12px;
+            font-size: 13px;
+        }
+
+        .full-btn {
+            width: 100%;
+            margin-top: 10px;
+        }
+
         .doc-pill {
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 6px 12px;
+            padding: 7px 12px;
             border-radius: 8px;
-            background: #e2e8f0;
-            color: #1e293b;
-            font-size: 0.84rem;
+            background: var(--primary-soft);
+            color: var(--primary);
+            border: 1px solid #bfdbfe;
+            font-size: 13px;
             font-weight: 600;
+        }
+
+        /* Side-by-Side Comparison Frames */
+        .compare-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 18px;
+            margin-top: 16px;
+        }
+
+        .preview-box {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px;
+        }
+
+        .tag-badge {
+            display: inline-block;
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            margin-bottom: 10px;
+        }
+
+        .tag-badge.unsafe {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .tag-badge.safe {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        .img-frame {
+            background: #ffffff;
+            border: 1px dashed #93c5fd;
+            border-radius: 10px;
+            min-height: 210px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 8px;
+        }
+
+        .img-frame img {
+            max-width: 100%;
+            max-height: 360px;
+            border-radius: 6px;
+            object-fit: contain;
+        }
+
+        .placeholder-text {
+            color: var(--muted);
+            font-size: 13.5px;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .result-box {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-top: 12px;
+        }
+
+        .result-box small {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .masked-output {
+            font-size: 13.5px;
+            color: var(--text);
+            line-height: 1.6;
+        }
+
+        .pii-chip {
+            display: inline-block;
+            background: #dbeafe;
+            color: #1d4ed8;
+            font-weight: 700;
+            font-size: 12px;
+            padding: 1px 7px;
+            border-radius: 6px;
+        }
+
+        .result-note {
+            margin-top: 12px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        /* Two-Column Bottom Section */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            gap: 22px;
+        }
+
+        .sample-box {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin: 12px 0;
+        }
+
+        .sample-box small {
+            font-size: 12px;
+            font-weight: 600;
+            color: #1d4ed8;
+        }
+
+        .sample-box p {
+            color: var(--text);
+            margin: 4px 0 10px;
+            font-size: 13.5px;
+        }
+
+        /* Toggle Switches */
+        .rules-list {
+            list-style: none;
+            margin-top: 12px;
+        }
+
+        .rules-list li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .rules-list li:last-child { border-bottom: none; }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+
+        .switch input { opacity: 0; width: 0; height: 0; }
+
+        .slider {
+            position: absolute;
+            inset: 0;
+            background: #cbd5e1;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: 0.25s;
+        }
+
+        .slider::before {
+            content: "";
+            position: absolute;
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background: #ffffff;
+            border-radius: 50%;
+            transition: 0.25s;
+        }
+
+        .switch input:checked + .slider {
+            background: linear-gradient(135deg, #2563eb, #06b6d4);
+        }
+
+        .switch input:checked + .slider::before { transform: translateX(20px); }
+
+        /* Activity Log */
+        .activity-list {
+            list-style: none;
+            max-height: 220px;
+            overflow-y: auto;
+        }
+
+        .log-item {
+            display: flex;
+            gap: 12px;
+            padding: 9px 12px;
+            border-radius: 8px;
+            background: #f8fafc;
+            margin-bottom: 8px;
+            font-size: 13.5px;
+        }
+
+        .log-time {
+            color: #2563eb;
+            font-weight: 600;
+            font-size: 12.5px;
+        }
+
+        .empty-log {
+            color: var(--muted);
+            font-size: 13.5px;
+        }
+
+        @media (max-width: 860px) {
+            .sidebar { display: none; }
+            .main-content { padding: 18px; }
         }
     </style>
 </head>
@@ -55,283 +588,264 @@
             <span class="brand-icon">🛡️</span>
             <div>
                 <h2>PrivacyAI</h2>
-                <small>On-Device Vision Shield</small>
+                <small>Personal Data Shield</small>
             </div>
         </div>
 
         <nav>
-            <a href="#dashboard" class="nav-link active" onclick="setActiveNav(this)">🏠 Dashboard</a>
-            <a href="#browser-agent" class="nav-link" onclick="setActiveNav(this)">🤖 AI Browser &amp; Doc Agent</a>
-            <a href="#form-agent" class="nav-link" onclick="setActiveNav(this)">📝 Form-Filling Agent</a>
-            <a href="#visual-scanner" class="nav-link" onclick="setActiveNav(this)">🖼️ Visual &amp; Doc Scanner</a>
-            <a href="#text-scanner" class="nav-link" onclick="setActiveNav(this)">🔍 Text PII Scanner</a>
-            <a href="#protection" class="nav-link" onclick="setActiveNav(this)">🔒 Privacy Rules</a>
-            <a href="#activity" class="nav-link" onclick="setActiveNav(this)">📋 Activity Log</a>
+            <a href="#dashboard" class="nav-link active" onclick="setActiveNav(this)">🏠 Overview</a>
+            <a href="#visual-scanner" class="nav-link" onclick="setActiveNav(this)">🖼️ Hide Info in Files</a>
+            <a href="#browser-agent" class="nav-link" onclick="setActiveNav(this)">📄 Safe Summary</a>
+            <a href="#form-agent" class="nav-link" onclick="setActiveNav(this)">📝 Auto-Fill Forms</a>
+            <a href="#text-scanner" class="nav-link" onclick="setActiveNav(this)">🔍 Hide Info in Text</a>
+            <a href="#protection" class="nav-link" onclick="setActiveNav(this)">⚙️ Privacy Settings</a>
+            <a href="#activity" class="nav-link" onclick="setActiveNav(this)">📋 History</a>
         </nav>
 
         <div class="server-box">
             <span class="dot" id="serverDot"></span>
-            <span id="serverStatus">Checking backend...</span>
+            <span id="serverStatus">Checking connection...</span>
         </div>
 
-        <p class="sidebar-footer">Local Detection • Zero Cloud Leak</p>
+        <p class="sidebar-footer">100% Private • Runs on Your Device</p>
     </aside>
 
     <!-- Main Content -->
     <main class="main-content" id="dashboard">
 
-        <!-- Top Header -->
+        <!-- Hero Header -->
         <header class="top-header">
             <div>
-                <h1>Privacy-Preserving Browser Agent</h1>
-                <p>On-device computer vision layer that masks sensitive info before AI sees your screen or documents.</p>
+                <h1>Protect Your Personal Information</h1>
+                <p>Automatically blur faces, IDs, phone numbers, and emails before sharing files or using AI.</p>
             </div>
             <div class="header-actions">
-                <span class="status-pill inactive" id="statusPill">● Protection Off</span>
-                <button class="btn-primary" id="toggleBtn" onclick="toggleProtection()">Start Protection</button>
+                <span class="status-pill inactive" id="statusPill">● Shield Off</span>
+                <button class="btn-primary" id="toggleBtn" onclick="toggleProtection()">Turn On Shield</button>
             </div>
         </header>
 
-        <!-- 5-Module Architecture Pipeline Strip -->
-        <section class="pipeline">
-            <div class="pipe-step" id="step1"><span>1</span> Capture Web / Doc</div>
-            <div class="pipe-arrow">→</div>
-            <div class="pipe-step" id="step2"><span>2</span> On-Device CV</div>
-            <div class="pipe-arrow">→</div>
-            <div class="pipe-step" id="step3"><span>3</span> Detect PII</div>
-            <div class="pipe-arrow">→</div>
-            <div class="pipe-step" id="step4"><span>4</span> Mask / Blur</div>
-            <div class="pipe-arrow">→</div>
-            <div class="pipe-step" id="step5"><span>5</span> Safe AI View</div>
-        </section>
-
-        <!-- Quick Stats Row -->
+        <!-- Clean Stats Overview -->
         <section class="stats-grid">
             <div class="stat-card">
-                <span class="stat-label">Engine Status</span>
-                <strong id="engineStatus">Standby</strong>
+                <span class="stat-label">Shield Status</span>
+                <strong id="engineStatus">Ready</strong>
             </div>
             <div class="stat-card">
-                <span class="stat-label">Scans Completed</span>
+                <span class="stat-label">Files &amp; Pages Checked</span>
                 <strong id="scanCount">0</strong>
             </div>
             <div class="stat-card">
-                <span class="stat-label">Sensitive Items Masked</span>
+                <span class="stat-label">Private Details Hidden</span>
                 <strong id="maskedCount">0</strong>
             </div>
             <div class="stat-card">
-                <span class="stat-label">Cloud PII Leakage</span>
-                <strong class="text-green">0 Bytes</strong>
+                <span class="stat-label">Data Shared Outside</span>
+                <strong class="text-blue">None (0%)</strong>
             </div>
         </section>
 
-        <!-- Autonomous AI Browser & Document Agent -->
-        <section class="card full-card" id="browser-agent">
+        <!-- Tool 1: Hide Personal Info in Photos & Documents -->
+        <section class="card" id="visual-scanner">
             <div class="card-header">
                 <div>
-                    <h3>🤖 Autonomous AI Browser &amp; Document Agent (Playwright + Safe AI Decision)</h3>
-                    <p>Analyze any live URL or upload any document (PDF, DOCX, XLSX, CSV, TXT, JSON, MD) — PII &amp; faces are masked locally before generating a safe summary.</p>
+                    <h3>🖼️ Hide Personal Info in Photos &amp; Documents</h3>
+                    <p>Upload any photo, ID card, resume, PDF, Word, or Excel file to blur faces and private details.</p>
                 </div>
             </div>
 
-            <div class="visual-controls" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-                <input type="text" id="agentUrlInput" class="light-input" value="https://example.com" placeholder="Enter URL (e.g., https://example.com)"
-                       style="flex:2; min-width:210px; padding:10px 12px;">
-                <input type="text" id="agentGoalInput" class="light-input" value="Summarize safely without exposing PII" placeholder="Agent Goal (e.g., Summarize key points safely)"
-                       style="flex:2; min-width:210px; padding:10px 12px;">
-                <button class="btn-primary" id="runAgentBtn" onclick="runBrowserAgent()">🚀 Run URL Agent</button>
-            </div>
-
-            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
-                <label class="btn-secondary file-label" style="cursor:pointer;">
-                    📄 Upload Any Document (PDF, Word, Excel, CSV, TXT)
-                    <input type="file" id="agentDocPicker" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.json,.log,.xml,.html" hidden onchange="handleAgentDocSelect(event)">
-                </label>
-                <span id="agentDocNameBadge" class="doc-pill" style="display:none;"></span>
-                <button class="btn-primary" id="runDocAgentBtn" onclick="runDocumentAgent()" style="display:none;">
-                    ✨ Summarize Document Safely
-                </button>
-            </div>
-
-            <p class="result-note" id="agentStatusMsg"></p>
-
-            <div class="compare-grid" id="agentOutputGrid" style="display:none; margin-top:12px;">
-                <div class="preview-box">
-                    <span class="tag-badge safe">SANITIZED VISUAL VIEW (PII &amp; FACES MASKED)</span>
-                    <div class="img-frame" id="agentSafeFrame"></div>
-                </div>
-                <div class="preview-box" style="display:flex; flex-direction:column; gap:10px;">
-                    <span class="tag-badge safe">SAFE AI DECISION &amp; SUMMARY</span>
-                    <div class="result-box" style="display:block; margin:0;">
-                        <small>AI Agent Output (Zero Raw PII Exposed):</small>
-                        <div id="agentDecisionText" class="masked-output" style="margin-top:6px; white-space:pre-line;"></div>
-                    </div>
-                    <div class="result-box" style="display:block; margin:0;">
-                        <small>Sanitized Context Sent to AI:</small>
-                        <div id="agentSanitizedText" class="masked-output" style="margin-top:6px; max-height:170px; overflow-y:auto;"></div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Autonomous Safe Form-Filling Agent -->
-        <section class="card full-card" id="form-agent">
-            <div class="card-header">
-                <div>
-                    <h3>📝 Safe Form-Filling Agent (Local Vault + Placeholder Injection)</h3>
-                    <p>AI maps fields using safe placeholders (<code>[USER_EMAIL]</code>, <code>[USER_PHONE]</code>), while Playwright injects your local vault data on-device via <code>/fill-form-agent</code>.</p>
-                </div>
-            </div>
-
-            <div class="visual-controls" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-bottom:12px;">
-                <input type="text" id="formUrlInput" class="light-input" value="https://httpbin.org/forms/post" placeholder="Form Page URL"
-                       style="padding:10px 12px;">
-                <input type="text" id="formGoalInput" class="light-input" placeholder="Task Instruction (e.g., Select Large pizza with Mushroom)"
-                       style="padding:10px 12px;">
-                <input type="text" id="vaultNameInput" class="light-input" placeholder="Local Vault: Your Full Name"
-                       style="padding:10px 12px;">
-                <input type="text" id="vaultEmailInput" class="light-input" placeholder="Local Vault: Your Email"
-                       style="padding:10px 12px;">
-                <input type="text" id="vaultPhoneInput" class="light-input" placeholder="Local Vault: Your Phone"
-                       style="padding:10px 12px;">
-                <input type="text" id="vaultNoteInput" class="light-input" placeholder="Local Vault: Default Note / Query"
-                       style="padding:10px 12px;">
-            </div>
-
-            <div style="margin-bottom:12px;">
-                <label style="display:block; font-size:0.85rem; margin-bottom:4px; color:#334155; font-weight:600;">
-                    🔐 Custom Local Vault Fields (<code>key=value</code> per line — saved only in your browser's local storage, never sent to AI):
-                </label>
-               <textarea id="extraVaultInput" class="light-input" rows="2" placeholder="city=Indore&#10;pincode=452001&#10;college=xyz"
-          style="width:100%; padding:10px 12px; font-family:monospace;"></textarea>
-            </div>
-
-            <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
-                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.9rem; color:#1e293b;">
-                    <input type="checkbox" id="autoSubmitCheck">
-                    <span>Auto-Click Submit Button after filling</span>
-                </label>
-                <button class="btn-primary" id="runFormAgentBtn" onclick="runFormFillAgent()">⚡ Auto-Fill Form Safely</button>
-                <button type="button" onclick="saveLocalVault()" style="padding:10px 14px; border-radius:8px; border:1px solid #0284c7; background:#f1f5f9; color:#0284c7; cursor:pointer; font-weight:600;">💾 Save Vault Locally</button>
-                <button type="button" onclick="clearLocalVault()" style="padding:10px 14px; border-radius:8px; border:1px solid #e11d48; background:#fff1f2; color:#e11d48; cursor:pointer; font-weight:600;">🧹 Clear Vault</button>
-            </div>
-
-            <p class="result-note" id="formAgentStatusMsg"></p>
-
-            <div class="compare-grid" id="formAgentOutputGrid" style="display:none; margin-top:12px;">
-                <div class="preview-box">
-                    <span class="tag-badge safe">FILLED FORM SCREENSHOT (PII MASKED FOR AI)</span>
-                    <div class="img-frame" id="formAgentSafeFrame"></div>
-                </div>
-                <div class="preview-box">
-                    <span class="tag-badge safe">AI PLACEHOLDER PLAN (ZERO RAW PII SEEN)</span>
-                    <div class="result-box" style="display:block; margin:0;">
-                        <div id="formAgentSummaryText" class="masked-output" style="white-space:pre-line;"></div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Visual & All-Document Scanner Section -->
-        <section class="card full-card" id="visual-scanner">
-            <div class="card-header">
-                <div>
-                    <h3>🖼️ On-Device Visual &amp; All-Document Scanner (OpenCV Face + OCR + Doc PII Masking)</h3>
-                    <p>Upload any image (PNG, JPG, WEBP) or document (PDF, Word, Excel, CSV, TXT, JSON, MD) — faces and sensitive PII are masked locally via <code>/scan-image-upload</code>.</p>
-                </div>
-            </div>
-
-            <div class="visual-controls">
-                <label class="btn-primary file-label">
-                    📂 Upload Image or Any Document
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                <label class="btn-primary" style="cursor:pointer;">
+                    📂 Choose Photo or Document
                     <input type="file" id="localImagePicker" accept="image/*,.pdf,.docx,.xlsx,.csv,.txt,.md,.json,.log,.xml,.html" hidden onchange="handleImageUpload(event)">
                 </label>
                 <button class="btn-secondary" id="rescanBtn" onclick="scanUploadedImage()" disabled>
-                    🔄 Re-Scan with Current Rules
+                    🔄 Re-Scan
                 </button>
-                <a id="downloadSafeBtn" class="btn-secondary" style="display:none; text-decoration:none;" download="sanitized_safe_view.png">
+                <a id="downloadSafeBtn" class="btn-secondary" style="display:none; text-decoration:none;" download="safe_file.png">
                     ⬇️ Download Safe File
                 </a>
             </div>
 
             <div class="compare-grid">
                 <div class="preview-box">
-                    <span class="tag-badge unsafe">RAW VIEW (STAYS ON DEVICE)</span>
+                    <span class="tag-badge unsafe">ORIGINAL FILE (ONLY ON YOUR PC)</span>
                     <div class="img-frame" id="rawFrame">
-                        <p class="placeholder-text">Upload an image or any document to preview the original view</p>
+                        <p class="placeholder-text">Upload a photo, PDF, or document to view it here</p>
                     </div>
                 </div>
                 <div class="preview-box">
-                    <span class="tag-badge safe">SANITIZED VIEW (SAFE FOR AI)</span>
+                    <span class="tag-badge safe">SAFE VERSION (READY TO SHARE)</span>
                     <div class="img-frame" id="safeFrame">
-                        <p class="placeholder-text">Blurred &amp; privacy-safe output will appear here live</p>
+                        <p class="placeholder-text">Your protected file with blurred details will appear here</p>
                     </div>
                 </div>
             </div>
             <p class="result-note" id="imageResultMsg"></p>
         </section>
 
-        <!-- Text Scanner & Privacy Rules Grid -->
+        <!-- Tool 2: Safe Website & Document Summary -->
+        <section class="card" id="browser-agent">
+            <div class="card-header">
+                <div>
+                    <h3>📄 Safe Website &amp; Document Summary</h3>
+                    <p>Get a quick summary of any webpage or document while keeping personal details hidden.</p>
+                </div>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+                <input type="text" id="agentUrlInput" value="https://example.com" placeholder="Paste website link (e.g., https://example.com)"
+                       style="flex:2; min-width:220px;">
+                <input type="text" id="agentGoalInput" value="Summarize key points safely" placeholder="What do you want to know?"
+                       style="flex:2; min-width:220px;">
+                <button class="btn-primary" id="runAgentBtn" onclick="runBrowserAgent()">✨ Summarize Website</button>
+            </div>
+
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <label class="btn-secondary" style="cursor:pointer;">
+                    📎 Or Upload a Document (PDF, Word, Excel, TXT)
+                    <input type="file" id="agentDocPicker" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.json,.log,.xml,.html" hidden onchange="handleAgentDocSelect(event)">
+                </label>
+                <span id="agentDocNameBadge" class="doc-pill" style="display:none;"></span>
+                <button class="btn-primary" id="runDocAgentBtn" onclick="runDocumentAgent()" style="display:none;">
+                    ✨ Summarize Document
+                </button>
+            </div>
+
+            <p class="result-note" id="agentStatusMsg"></p>
+
+            <div class="compare-grid" id="agentOutputGrid" style="display:none;">
+                <div class="preview-box">
+                    <span class="tag-badge safe">PROTECTED PREVIEW</span>
+                    <div class="img-frame" id="agentSafeFrame"></div>
+                </div>
+                <div class="preview-box" style="display:flex; flex-direction:column; gap:10px;">
+                    <span class="tag-badge safe">SAFE SUMMARY</span>
+                    <div class="result-box" style="margin:0;">
+                        <small>Summary (Personal Details Hidden):</small>
+                        <div id="agentDecisionText" class="masked-output" style="white-space:pre-line;"></div>
+                    </div>
+                    <div class="result-box" style="margin:0;">
+                        <small>Cleaned Text Preview:</small>
+                        <div id="agentSanitizedText" class="masked-output" style="max-height:160px; overflow-y:auto;"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tool 3: Auto-Fill Forms Privately -->
+        <section class="card" id="form-agent">
+            <div class="card-header">
+                <div>
+                    <h3>📝 Auto-Fill Online Forms Privately</h3>
+                    <p>Save your details once on your device and fill online forms automatically with one click.</p>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-bottom:12px;">
+                <input type="text" id="formUrlInput" value="https://httpbin.org/forms/post" placeholder="Form Website Link">
+                <input type="text" id="formGoalInput" placeholder="Extra choices (e.g., Large, Mushroom)">
+                <input type="text" id="vaultNameInput" placeholder="Your Full Name">
+                <input type="text" id="vaultEmailInput" placeholder="Your Email Address">
+                <input type="text" id="vaultPhoneInput" placeholder="Your Phone Number">
+                <input type="text" id="vaultNoteInput" placeholder="Default Message or Note">
+            </div>
+
+            <div style="margin-bottom:14px;">
+                <label style="display:block; font-size:13px; margin-bottom:6px; color:#475569; font-weight:600;">
+                    Additional Details (Optional — one per line like <code>city=Indore</code>):
+                </label>
+                <textarea id="extraVaultInput" rows="2" placeholder="city=Indore&#10;pincode=452001&#10;college=xyz"
+                          style="width:100%;"></textarea>
+            </div>
+
+            <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+                <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-size:14px; color:#334155;">
+                    <input type="checkbox" id="autoSubmitCheck">
+                    <span>Submit form automatically after filling</span>
+                </label>
+                <button class="btn-primary" id="runFormAgentBtn" onclick="runFormFillAgent()">⚡ Fill Form Now</button>
+                <button type="button" class="btn-secondary" onclick="saveLocalVault()">💾 Save My Details</button>
+                <button type="button" class="btn-danger-soft" onclick="clearLocalVault()">🧹 Clear</button>
+            </div>
+
+            <p class="result-note" id="formAgentStatusMsg"></p>
+
+            <div class="compare-grid" id="formAgentOutputGrid" style="display:none;">
+                <div class="preview-box">
+                    <span class="tag-badge safe">FILLED FORM PREVIEW</span>
+                    <div class="img-frame" id="formAgentSafeFrame"></div>
+                </div>
+                <div class="preview-box">
+                    <span class="tag-badge safe">WHAT WAS FILLED</span>
+                    <div class="result-box" style="margin:0;">
+                        <div id="formAgentSummaryText" class="masked-output" style="white-space:pre-line;"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tool 4: Hide Info in Text & Privacy Settings -->
         <section class="cards-grid">
 
-            <!-- Text PII Scanner -->
+            <!-- Hide Info in Text -->
             <div class="card" id="text-scanner">
-                <h3>🔍 Page &amp; Text PII Scanner</h3>
-                <p>Test live regex detection via FastAPI (<code>/scan</code>) controlled by your active rules.</p>
+                <h3>🔍 Hide Personal Info in Text</h3>
+                <p>Paste any message or paragraph to automatically hide emails, phone numbers, and IDs.</p>
 
                 <div class="sample-box">
-                    <small>Sample Webpage Text:</small>
+                    <small>Try with sample text:</small>
                     <p id="pageText">Contact support at help@example.com, call 9876543210, or verify PAN ABCDE1234F.</p>
-                    <button class="btn-secondary" onclick="scanPage()">Scan Sample Page</button>
+                    <button class="btn-secondary btn-sm" onclick="scanPage()">Test Sample Text</button>
                 </div>
 
-                <textarea id="userText" class="light-input" rows="4" placeholder="Paste any text with email, phone, PAN, or card details..."></textarea>
-                <button class="btn-primary full-btn" onclick="scanCustomText()">Scan &amp; Mask My Text</button>
+                <textarea id="userText" rows="4" style="width:100%;" placeholder="Paste your text here..."></textarea>
+                <button class="btn-primary full-btn" onclick="scanCustomText()">Hide Sensitive Details</button>
 
                 <div class="result-box" id="customResultBox" style="display:none;">
-                    <small>Sanitized Output (Safe for AI):</small>
+                    <small>Cleaned Text (Safe to Share):</small>
                     <div id="customResult" class="masked-output"></div>
                 </div>
             </div>
 
-            <!-- Active Privacy Rules -->
+            <!-- Simple Privacy Settings -->
             <div class="card" id="protection">
-                <h3>🔒 Active On-Device Privacy Rules</h3>
-                <p>Toggle rules ON/OFF — Text, Image, and Document scanners obey these settings live.</p>
+                <h3>⚙️ What Should Be Hidden?</h3>
+                <p>Turn items ON or OFF based on what you want to protect.</p>
 
                 <ul class="rules-list">
                     <li>
                         <span>📧 Email Addresses</span>
                         <label class="switch">
-                            <input type="checkbox" id="ruleEmail" checked onchange="logRuleChange('Email Masking', this.checked)">
+                            <input type="checkbox" id="ruleEmail" checked onchange="logRuleChange('Email hiding', this.checked)">
                             <span class="slider"></span>
                         </label>
                     </li>
                     <li>
-                        <span>📱 Phone Numbers (+91 / Intl)</span>
+                        <span>📱 Phone Numbers</span>
                         <label class="switch">
-                            <input type="checkbox" id="rulePhone" checked onchange="logRuleChange('Phone Masking', this.checked)">
+                            <input type="checkbox" id="rulePhone" checked onchange="logRuleChange('Phone hiding', this.checked)">
                             <span class="slider"></span>
                         </label>
                     </li>
                     <li>
-                        <span>🪪 ID Patterns (PAN / Govt IDs)</span>
+                        <span>🪪 ID Cards &amp; Birth Dates</span>
                         <label class="switch">
-                            <input type="checkbox" id="ruleId" checked onchange="logRuleChange('ID Pattern Masking', this.checked)">
+                            <input type="checkbox" id="ruleId" checked onchange="logRuleChange('ID & DOB hiding', this.checked)">
                             <span class="slider"></span>
                         </label>
                     </li>
                     <li>
-                        <span>💳 Credit / Debit Card Numbers</span>
+                        <span>💳 Bank &amp; Card Numbers</span>
                         <label class="switch">
-                            <input type="checkbox" id="ruleCard" checked onchange="logRuleChange('Card Number Masking', this.checked)">
+                            <input type="checkbox" id="ruleCard" checked onchange="logRuleChange('Card number hiding', this.checked)">
                             <span class="slider"></span>
                         </label>
                     </li>
                     <li>
-                        <span>👤 Faces (OpenCV Blur)</span>
+                        <span>👤 Faces in Photos</span>
                         <label class="switch">
-                            <input type="checkbox" id="ruleFaces" checked onchange="logRuleChange('OpenCV Face Blur', this.checked)">
+                            <input type="checkbox" id="ruleFaces" checked onchange="logRuleChange('Face blur', this.checked)">
                             <span class="slider"></span>
                         </label>
                     </li>
@@ -340,14 +854,17 @@
 
         </section>
 
-        <!-- Activity Log -->
-        <section class="card full-card" id="activity">
+        <!-- Recent Activity -->
+        <section class="card" id="activity">
             <div class="card-header">
-                <h3>📋 Live Privacy Audit Log</h3>
-                <button class="btn-secondary btn-sm" onclick="clearLogs()">Clear Log</button>
+                <div>
+                    <h3>📋 Recent Activity</h3>
+                    <p>A quick log of items protected during this session.</p>
+                </div>
+                <button class="btn-secondary btn-sm" onclick="clearLogs()">Clear</button>
             </div>
             <ul class="activity-list" id="activityList">
-                <li class="empty-log">No scans yet. Start protection, run the browser/document agent, or scan text above.</li>
+                <li class="empty-log">No activity yet. Upload a file or paste text above to get started.</li>
             </ul>
         </section>
 
@@ -378,8 +895,7 @@ function saveLocalVault(silent = false) {
     };
     localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(vaultData));
     if (!silent) {
-        document.getElementById("formAgentStatusMsg").innerText =
-            "💾 Vault saved securely in your browser's localStorage!";
+        document.getElementById("formAgentStatusMsg").innerText = "💾 Your details are saved safely on this device.";
     }
 }
 
@@ -400,8 +916,7 @@ function clearLocalVault() {
     localStorage.removeItem(VAULT_STORAGE_KEY);
     ["vaultNameInput", "vaultEmailInput", "vaultPhoneInput", "vaultNoteInput", "extraVaultInput"]
         .forEach(id => document.getElementById(id).value = "");
-    document.getElementById("formAgentStatusMsg").innerText =
-        "🧹 Local Vault cleared from this browser.";
+    document.getElementById("formAgentStatusMsg").innerText = "🧹 Saved details cleared.";
 }
 
 window.addEventListener("DOMContentLoaded", loadLocalVault);
@@ -417,7 +932,7 @@ function getActiveRules() {
 }
 
 function logRuleChange(ruleName, enabled) {
-    addLog(`Rule updated — ${ruleName}: ${enabled ? "ON" : "OFF"}`, enabled ? "safe" : "warn");
+    addLog(`${ruleName} turned ${enabled ? "ON" : "OFF"}`);
 }
 
 async function checkBackend() {
@@ -428,13 +943,13 @@ async function checkBackend() {
         if (res.ok) {
             dot.classList.remove("offline");
             dot.classList.add("online");
-            txt.innerText = "Backend Online";
+            txt.innerText = "System Ready";
             return;
         }
     } catch {}
     dot.classList.remove("online");
     dot.classList.add("offline");
-    txt.innerText = "Backend Offline";
+    txt.innerText = "App Disconnected";
 }
 checkBackend();
 
@@ -443,27 +958,28 @@ function toggleProtection() {
     const pill = document.getElementById("statusPill");
     const btn = document.getElementById("toggleBtn");
     const engine = document.getElementById("engineStatus");
-    const steps = document.querySelectorAll(".pipe-step");
 
     if (isProtected) {
-        pill.innerText = "● Protection Active";
+        pill.innerText = "● Shield Active";
         pill.className = "status-pill active";
-        btn.innerText = "Stop Protection";
-        engine.innerText = "Active (On-Device)";
-        steps.forEach(s => s.classList.add("active"));
-        addLog("Protection Shield enabled — local CV + PII filtering active.", "safe");
+        btn.innerText = "Turn Off Shield";
+        engine.innerText = "Active";
+        addLog("Privacy Shield turned ON.");
     } else {
-        pill.innerText = "● Protection Off";
+        pill.innerText = "● Shield Off";
         pill.className = "status-pill inactive";
-        btn.innerText = "Start Protection";
-        engine.innerText = "Standby";
-        steps.forEach(s => s.classList.remove("active"));
-        addLog("Protection Shield paused.", "warn");
+        btn.innerText = "Turn On Shield";
+        engine.innerText = "Ready";
+        addLog("Privacy Shield turned OFF.");
     }
 }
 
 function formatMaskedHTML(text) {
-    const tokens = ["[EMAIL]", "[PHONE]", "[AADHAAR]", "[PAN]", "[CARD NUMBER]", "[PASSWORD]"];
+    const tokens = [
+        "[EMAIL]", "[PHONE]", "[AADHAAR]", "[PAN]", "[VOTER ID]",
+        "[PASSPORT]", "[DRIVING LICENSE]", "[GOVT ID]", "[DOB]",
+        "[PROFILE LINK]", "[CARD NUMBER]", "[PASSWORD]"
+    ];
     let count = 0;
     let safeHtml = text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
     tokens.forEach(tok => {
@@ -503,42 +1019,40 @@ async function runTextScan(text, sourceLabel) {
         document.getElementById("customResultBox").style.display = "block";
         document.getElementById("customResult").innerHTML = html;
 
-        addLog(`${sourceLabel}: Masked ${count} sensitive item(s).`, "safe");
+        addLog(`${sourceLabel}: Hidden ${count} private detail(s).`);
     } catch {
-        alert("Backend connect nahi hua! Check karo FastAPI server chal raha hai.");
+        alert("Unable to connect. Please make sure the app server is running.");
     }
 }
 
 function scanPage() {
-    const text = document.getElementById("pageText").innerText;
-    runTextScan(text, "Sample Page Scan");
+    runTextScan(document.getElementById("pageText").innerText, "Sample Text");
 }
 
 function scanCustomText() {
     const text = document.getElementById("userText").value.trim();
     if (!text) {
-        alert("Pehle kuch text enter karo!");
+        alert("Please paste some text first.");
         return;
     }
-    runTextScan(text, "Custom Text Scan");
+    runTextScan(text, "Text Check");
 }
 
-// 5A. Autonomous AI Browser Agent (URL Mode)
 async function runBrowserAgent() {
     const urlInput = document.getElementById("agentUrlInput").value.trim();
-    const goalInput = document.getElementById("agentGoalInput").value.trim() || "Summarize page safely without exposing PII";
+    const goalInput = document.getElementById("agentGoalInput").value.trim() || "Summarize key points safely";
     const statusMsg = document.getElementById("agentStatusMsg");
     const runBtn = document.getElementById("runAgentBtn");
     const outputGrid = document.getElementById("agentOutputGrid");
 
     if (!urlInput) {
-        alert("Pehle koi URL enter karo!");
+        alert("Please enter a website link first.");
         return;
     }
 
     runBtn.disabled = true;
-    runBtn.innerText = "⏳ Running Agent...";
-    statusMsg.innerText = "⏳ Playwright headless browser launching, capturing page & sanitizing PII locally...";
+    runBtn.innerText = "⏳ Summarizing...";
+    statusMsg.innerText = "⏳ Reading webpage and hiding private details...";
 
     try {
         const res = await fetch(`${API_BASE}/run-browser-agent`, {
@@ -549,32 +1063,31 @@ async function runBrowserAgent() {
         const data = await res.json();
 
         if (!res.ok || data.detail) {
-            statusMsg.innerText = `❌ Agent error: ${data.detail || "Could not load page."}`;
+            statusMsg.innerText = `❌ Could not open website: ${data.detail || "Please try another link."}`;
             return;
         }
 
         const { html } = formatMaskedHTML(data.sanitized_text || "");
         outputGrid.style.display = "grid";
-        document.getElementById("agentSafeFrame").innerHTML = `<img src="${data.masked_screenshot}" alt="Sanitized Browser Screenshot">`;
+        document.getElementById("agentSafeFrame").innerHTML = `<img src="${data.masked_screenshot}" alt="Protected Page View">`;
         document.getElementById("agentDecisionText").innerText = data.ai_decision;
-        document.getElementById("agentSanitizedText").innerHTML = html || "(No visible text found on page)";
+        document.getElementById("agentSanitizedText").innerHTML = html || "(No text found on this page)";
 
         totalScans++;
         totalMasked += (data.redacted_count || 0);
         document.getElementById("scanCount").innerText = totalScans;
         document.getElementById("maskedCount").innerText = totalMasked;
 
-        statusMsg.innerText = `✅ Page Loaded: "${data.title}" | Masked ${data.redacted_count} PII item(s) before AI reasoning.`;
-        addLog(`AI Browser Agent visited "${data.title}" — masked ${data.redacted_count} item(s).`, "safe");
+        statusMsg.innerText = `✅ Done! Summarized "${data.title}" and hid ${data.redacted_count} private detail(s).`;
+        addLog(`Summarized website "${data.title}" (${data.redacted_count} private item(s) hidden).`);
     } catch {
-        statusMsg.innerText = "❌ Browser Agent failed. Check karo FastAPI server restart hua hai ya nahi.";
+        statusMsg.innerText = "❌ Something went wrong. Please check if the app is running.";
     } finally {
         runBtn.disabled = false;
-        runBtn.innerText = "🚀 Run URL Agent";
+        runBtn.innerText = "✨ Summarize Website";
     }
 }
 
-// 5B. All-Document Upload & Safe Summarization Mode
 function handleAgentDocSelect(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -588,18 +1101,18 @@ function handleAgentDocSelect(event) {
 
 async function runDocumentAgent() {
     if (!selectedAgentDocFile) {
-        alert("Pehle koi document select karo!");
+        alert("Please select a document first.");
         return;
     }
 
-    const goalInput = document.getElementById("agentGoalInput").value.trim() || "Summarize document safely without exposing PII";
+    const goalInput = document.getElementById("agentGoalInput").value.trim() || "Summarize key points safely";
     const statusMsg = document.getElementById("agentStatusMsg");
     const docBtn = document.getElementById("runDocAgentBtn");
     const outputGrid = document.getElementById("agentOutputGrid");
 
     docBtn.disabled = true;
     docBtn.innerText = "⏳ Summarizing...";
-    statusMsg.innerText = "⏳ Sanitizing document locally & generating safe AI summary...";
+    statusMsg.innerText = "⏳ Hiding private details and summarizing your document...";
 
     const formData = new FormData();
     formData.append("file", selectedAgentDocFile);
@@ -613,13 +1126,13 @@ async function runDocumentAgent() {
         const data = await res.json();
 
         if (!res.ok || data.detail) {
-            statusMsg.innerText = `❌ Document Agent error: ${data.detail || "Could not process document."}`;
+            statusMsg.innerText = `❌ Could not read document: ${data.detail || "Unsupported file."}`;
             return;
         }
 
         const { html } = formatMaskedHTML(data.sanitized_text || "");
         outputGrid.style.display = "grid";
-        document.getElementById("agentSafeFrame").innerHTML = `<img src="${data.masked_screenshot}" alt="Sanitized Document Preview">`;
+        document.getElementById("agentSafeFrame").innerHTML = `<img src="${data.masked_screenshot}" alt="Protected Document">`;
         document.getElementById("agentDecisionText").innerText = data.ai_decision;
         document.getElementById("agentSanitizedText").innerHTML = html || "(No readable text found)";
 
@@ -628,17 +1141,16 @@ async function runDocumentAgent() {
         document.getElementById("scanCount").innerText = totalScans;
         document.getElementById("maskedCount").innerText = totalMasked;
 
-        statusMsg.innerText = `✅ Document Summarized: "${data.title}" | Protected ${data.redacted_count} PII item(s) locally.`;
-        addLog(`Document Agent summarized "${data.title}" — masked ${data.redacted_count} item(s).`, "safe");
+        statusMsg.innerText = `✅ Done! Summarized "${data.title}" and hid ${data.redacted_count} private detail(s).`;
+        addLog(`Summarized document "${data.title}" (${data.redacted_count} private item(s) hidden).`);
     } catch {
-        statusMsg.innerText = "❌ Document summarization failed. Check karo FastAPI server chal raha hai.";
+        statusMsg.innerText = "❌ Could not summarize document. Please check if the app is running.";
     } finally {
         docBtn.disabled = false;
-        docBtn.innerText = "✨ Summarize Document Safely";
+        docBtn.innerText = "✨ Summarize Document";
     }
 }
 
-// 6. Safe Form-Filling Agent
 async function runFormFillAgent() {
     const url = document.getElementById("formUrlInput").value.trim();
     const statusMsg = document.getElementById("formAgentStatusMsg");
@@ -646,7 +1158,7 @@ async function runFormFillAgent() {
     const grid = document.getElementById("formAgentOutputGrid");
 
     if (!url) {
-        alert("Pehle form ka URL enter karo!");
+        alert("Please enter the form website link first.");
         return;
     }
 
@@ -654,7 +1166,7 @@ async function runFormFillAgent() {
 
     btn.disabled = true;
     btn.innerText = "⏳ Filling Form...";
-    statusMsg.innerText = "⏳ Playwright opening form, mapping safe placeholders & injecting local vault values...";
+    statusMsg.innerText = "⏳ Opening form and filling your saved details...";
 
     try {
         const res = await fetch(`${API_BASE}/fill-form-agent`, {
@@ -674,12 +1186,12 @@ async function runFormFillAgent() {
         const data = await res.json();
 
         if (!res.ok || data.detail) {
-            statusMsg.innerText = `❌ Form Agent error: ${data.detail || "Could not fill form."}`;
+            statusMsg.innerText = `❌ Could not fill form: ${data.detail || "Please check the link."}`;
             return;
         }
 
         grid.style.display = "grid";
-        document.getElementById("formAgentSafeFrame").innerHTML = `<img src="${data.masked_screenshot}" alt="Filled Form Screenshot">`;
+        document.getElementById("formAgentSafeFrame").innerHTML = `<img src="${data.masked_screenshot}" alt="Filled Form Preview">`;
         document.getElementById("formAgentSummaryText").innerText = data.action_summary;
 
         totalScans++;
@@ -687,17 +1199,16 @@ async function runFormFillAgent() {
         document.getElementById("scanCount").innerText = totalScans;
         document.getElementById("maskedCount").innerText = totalMasked;
 
-        statusMsg.innerText = `✅ Filled ${data.filled_fields} field(s) locally without exposing raw vault data to AI!`;
-        addLog(`Safe Form Agent filled ${data.filled_fields} field(s) on "${data.title}".`, "safe");
+        statusMsg.innerText = `✅ Filled ${data.filled_fields} field(s) safely!`;
+        addLog(`Auto-filled ${data.filled_fields} field(s) on "${data.title}".`);
     } catch {
-        statusMsg.innerText = "❌ Form Agent failed. Check karo FastAPI server chal raha hai.";
+        statusMsg.innerText = "❌ Form filling failed. Please check if the app is running.";
     } finally {
         btn.disabled = false;
-        btn.innerText = "⚡ Auto-Fill Form Safely";
+        btn.innerText = "⚡ Fill Form Now";
     }
 }
 
-// 7. Image & Any-Document Upload + Live Side-by-Side OpenCV/OCR/Doc Masking
 function handleImageUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -708,10 +1219,10 @@ function handleImageUpload(event) {
     const isImage = file.type.startsWith("image/");
     if (!isImage) {
         document.getElementById("rawFrame").innerHTML =
-            `<p class="placeholder-text">📄 Document Loaded: <strong>${file.name}</strong><br>Scanning &amp; masking locally...</p>`;
+            `<p class="placeholder-text">📄 Selected: <strong>${file.name}</strong><br>Hiding personal details...</p>`;
     } else {
         const rawUrl = URL.createObjectURL(file);
-        document.getElementById("rawFrame").innerHTML = `<img src="${rawUrl}" alt="Raw Screenshot">`;
+        document.getElementById("rawFrame").innerHTML = `<img src="${rawUrl}" alt="Original File">`;
     }
 
     scanUploadedImage();
@@ -719,7 +1230,7 @@ function handleImageUpload(event) {
 
 async function scanUploadedImage() {
     if (!selectedImageFile) {
-        alert("Pehle koi image ya document upload karo!");
+        alert("Please upload a photo or document first.");
         return;
     }
 
@@ -727,8 +1238,8 @@ async function scanUploadedImage() {
     const safeFrame = document.getElementById("safeFrame");
     const downloadBtn = document.getElementById("downloadSafeBtn");
 
-    msg.innerText = "⏳ Running on-device OpenCV Face Blur & Document/OCR PII Detection...";
-    safeFrame.innerHTML = `<p class="placeholder-text">Processing locally on your device...</p>`;
+    msg.innerText = "⏳ Blurring faces and hiding sensitive details...";
+    safeFrame.innerHTML = `<p class="placeholder-text">Working on your file...</p>`;
     downloadBtn.style.display = "none";
 
     const rules = getActiveRules();
@@ -749,15 +1260,15 @@ async function scanUploadedImage() {
 
         if (data.error) {
             msg.innerText = `❌ ${data.error}`;
-            safeFrame.innerHTML = `<p class="placeholder-text">Could not process file.</p>`;
+            safeFrame.innerHTML = `<p class="placeholder-text">Could not process this file.</p>`;
             return;
         }
 
         if (data.raw_preview) {
-            document.getElementById("rawFrame").innerHTML = `<img src="${data.raw_preview}" alt="Raw Document View">`;
+            document.getElementById("rawFrame").innerHTML = `<img src="${data.raw_preview}" alt="Original File">`;
         }
 
-        safeFrame.innerHTML = `<img src="${data.masked_image}" alt="Sanitized Safe View">`;
+        safeFrame.innerHTML = `<img src="${data.masked_image}" alt="Safe File">`;
         downloadBtn.href = data.masked_image;
         downloadBtn.download = selectedImageFile.name.replace(/\.[^.]+$/, "") + "_safe.png";
         downloadBtn.style.display = "inline-flex";
@@ -768,32 +1279,29 @@ async function scanUploadedImage() {
         document.getElementById("scanCount").innerText = totalScans;
         document.getElementById("maskedCount").innerText = totalMasked;
 
-        msg.innerText = `✅ ${data.message} Faces blurred: ${data.faces_blurred} | Text PII masked: ${data.text_masked}`;
-        addLog(
-            `Visual/Doc Scan (${selectedImageFile.name}): ${data.faces_blurred} face(s) & ${data.text_masked} text item(s) masked locally.`,
-            "safe"
-        );
+        msg.innerText = `✅ Ready! Blurred ${data.faces_blurred} face(s) and hid ${data.text_masked} private detail(s).`;
+        addLog(`Protected "${selectedImageFile.name}" (${data.faces_blurred} face(s) & ${data.text_masked} detail(s) hidden).`);
     } catch {
-        msg.innerText = "❌ Scan failed. Check karo backend server chal raha hai.";
-        safeFrame.innerHTML = `<p class="placeholder-text">Backend error while processing file.</p>`;
+        msg.innerText = "❌ Something went wrong. Please check if the app is running.";
+        safeFrame.innerHTML = `<p class="placeholder-text">Could not process this file.</p>`;
     }
 }
 
-function addLog(message, type) {
+function addLog(message) {
     const list = document.getElementById("activityList");
     const empty = list.querySelector(".empty-log");
     if (empty) empty.remove();
 
-    const time = new Date().toLocaleTimeString();
+    const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const li = document.createElement("li");
-    li.className = `log-item ${type}`;
+    li.className = "log-item";
     li.innerHTML = `<span class="log-time">${time}</span><span>${message}</span>`;
     list.prepend(li);
 }
 
 function clearLogs() {
     document.getElementById("activityList").innerHTML =
-        `<li class="empty-log">Log cleared. Ready for new scans.</li>`;
+        `<li class="empty-log">History cleared.</li>`;
 }
 </script>
 
