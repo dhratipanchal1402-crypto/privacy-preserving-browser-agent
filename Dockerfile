@@ -14,6 +14,7 @@ WORKDIR /app
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+RUN pip uninstall -y opencv-python opencv-python-headless && pip install --no-cache-dir opencv-python-headless
 
 RUN playwright install chromium && playwright install-deps chromium
 
