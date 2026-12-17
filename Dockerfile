@@ -14,7 +14,7 @@ WORKDIR /app
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-RUN pip uninstall -y opencv-python opencv-python-headless && pip install --no-cache-dir opencv-python-headless
+RUN pip install --no-cache-dir --force-reinstall opencv-python-headless==4.10.0.84 numpy==1.26.4
 
 RUN playwright install chromium && playwright install-deps chromium
 
@@ -22,4 +22,4 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"]
