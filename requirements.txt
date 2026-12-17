@@ -1,8 +1,14 @@
 fastapi
 uvicorn
-pydantic
 python-multipart
+pydantic
 numpy
-opencv-python<5
+opencv-python-headless
 pytesseract
 pillow
+playwright
+pypdfium2
+python-docx
+openpyxl
+pytest
+httpx
